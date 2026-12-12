@@ -1,0 +1,46 @@
+# 🐾 Net Pet
+
+Your very own tiny square pet that lives in your browser.
+
+Net Pet is a little dog-like square who needs food, water, love, play, sleep, baths, and walks. They wander around their room on their own, nap when they're tired, beg at an empty bowl, bring you the ball, sulk when ignored, and get the zoomies when they're happy. Their progress (needs, bond, learned tricks, stats) is saved in your browser's `localStorage`, and time keeps passing while you're away.
+
+## Playing
+
+- **Tap or stroke the pet** to pet them. Click anywhere in the room and they'll come over (if they like you enough).
+- **Feed / Water** fill the bowls. Your pet eats and drinks on their own when they're hungry or thirsty, even while the page is closed.
+- **Treat** is a quick snack, but too many in 10 minutes gives them a tummy ache.
+- **Play** throws the ball (you can also click the ball). They chase it and bring it back.
+- **Walk** takes them outside. Skip walks for too long and there will be accidents to **Clean** up.
+- **Bath** keeps them clean (they're not thrilled about it).
+- **Train** teaches tricks. Success depends on your bond and their mood. Learned tricks get shown off on their own.
+- **Lights off** puts them to bed. They also nap on their own when tired, and they're sleepier at night.
+- Rename your pet by clicking their name. Change fur color and see tricks and memories under **Pet profile**.
+
+The pet never dies. If neglected, they just get sad, and they forgive you when you come back.
+
+## How it works
+
+Plain HTML, CSS, and JavaScript modules. No build step and no dependencies.
+
+| File | What it does |
+| --- | --- |
+| `index.html` | Page layout: room, pet, needs, actions, profile |
+| `style.css` | The pet (drawn entirely in CSS), the room, poses and animations |
+| `js/needs.js` | Need decay rates, moods, bond levels, tricks |
+| `js/state.js` | Saving and loading `localStorage` (`netpet:v1`), offline catch-up (up to 3 days) |
+| `js/brain.js` | Autonomous behavior: picks what to do next based on needs, mood, and time of day |
+| `js/pet-view.js` | Moves and animates the pet, speech bubbles, particles, the ball |
+| `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle, resizing), and the game loop |
+
+## Running locally
+
+ES modules need to be served over HTTP:
+
+```bash
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## Deploying
+
+`.github/workflows/pages.yml` publishes the repository root to GitHub Pages on every push to `main`. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions** once. GitHub Pages on a private repository needs a paid plan; a public repository works on any plan.

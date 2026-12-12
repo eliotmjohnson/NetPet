@@ -1,0 +1,133 @@
+export const NEEDS = [
+  "hunger",
+  "thirst",
+  "love",
+  "fun",
+  "energy",
+  "hygiene",
+  "bladder",
+];
+
+export const NEED_META = {
+  hunger: { label: "Food", icon: "🍖" },
+  thirst: { label: "Water", icon: "💧" },
+  love: { label: "Love", icon: "💗" },
+  fun: { label: "Fun", icon: "🎾" },
+  energy: { label: "Energy", icon: "⚡" },
+  hygiene: { label: "Clean", icon: "🫧" },
+  bladder: { label: "Potty", icon: "🌳" },
+};
+
+/** Points lost per real minute while awake. */
+const DECAY = {
+  hunger: 0.35,
+  thirst: 0.45,
+  love: 0.3,
+  fun: 0.4,
+  energy: 0.22,
+  hygiene: 0.08,
+  bladder: 0.32,
+};
+
+export const TRICKS = [
+  { id: "sit", name: "Sit", pose: "sit" },
+  { id: "paw", name: "Paw", pose: "paw" },
+  { id: "spin", name: "Spin", pose: "spin" },
+  { id: "highfive", name: "High five", pose: "highfive" },
+  { id: "roll", name: "Roll over", pose: "roll" },
+  { id: "dead", name: "Play dead", pose: "dead" },
+];
+
+export const MAX_MESSES = 4;
+
+export const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
+
+export function clampNeeds(s) {
+  for (const k of NEEDS) s.needs[k] = clamp(Number(s.needs[k]) || 0);
+}
+
+/** Advance needs by `minutes` (scaled by `rate`). Mutates state; returns a list of event names. */
+export function decay(s, minutes, rate = 1) {
+  if (!(minutes > 0)) return [];
+  const m = minutes * rate;
+  const n = s.needs;
+  const events = [];
+  const slow = s.asleep ? 0.4 : 1;
+  n.hunger -= DECAY.hunger * m * slow;
+  n.thirst -= DECAY.thirst * m * slow;
+  n.love -= DECAY.love * m * slow;
+  n.fun -= DECAY.fun * m * slow;
+  n.energy += s.asleep ? 1.5 * m : -DECAY.energy * m;
+  n.hygiene -= (DECAY.hygiene + 0.12 * s.messes.length) * m;
+  n.bladder -= DECAY.bladder * m * slow;
+  if (n.bladder <= 0) {
+    n.bladder = 75;
+    n.hygiene -= 12;
+    n.love -= 5;
+    if (s.messes.length < MAX_MESSES)
+      s.messes.push({
+        id: Date.now() + Math.random(),
+        x: 22 + Math.random() * 50,
+      });
+    s.stats.accidents++;
+    events.push("accident");
+  }
+  clampNeeds(s);
+  return events;
+}
+
+const MOODS = {
+  asleep: { label: "Sleeping", emoji: "😴", tone: "ok" },
+  tummy: { label: "Tummy ache", emoji: "🤢", tone: "bad" },
+  hungry: { label: "Hungry", emoji: "🍖", tone: "bad" },
+  thirsty: { label: "Thirsty", emoji: "💧", tone: "bad" },
+  potty: { label: "Needs to go out", emoji: "🌳", tone: "bad" },
+  sleepy: { label: "Sleepy", emoji: "🥱", tone: "ok" },
+  lonely: { label: "Lonely", emoji: "🥺", tone: "bad" },
+  bored: { label: "Bored", emoji: "😐", tone: "ok" },
+  stinky: { label: "Stinky", emoji: "🦨", tone: "ok" },
+  ecstatic: { label: "Over the moon", emoji: "🤩", tone: "great" },
+  happy: { label: "Happy", emoji: "😊", tone: "good" },
+  content: { label: "Content", emoji: "🙂", tone: "good" },
+  sad: { label: "Sad", emoji: "😢", tone: "bad" },
+};
+
+const URGENT = [
+  ["hunger", 22, "hungry"],
+  ["thirst", 22, "thirsty"],
+  ["bladder", 18, "potty"],
+  ["energy", 15, "sleepy"],
+  ["love", 22, "lonely"],
+  ["fun", 22, "bored"],
+  ["hygiene", 18, "stinky"],
+];
+
+export function mood(s) {
+  const pick = (key) => ({ key, ...MOODS[key] });
+  if (s.asleep) return pick("asleep");
+  if (Date.now() < s.tummyUntil) return pick("tummy");
+  for (const [need, limit, key] of URGENT)
+    if (s.needs[need] < limit) return pick(key);
+  const avg = NEEDS.reduce((sum, k) => sum + s.needs[k], 0) / NEEDS.length;
+  if (avg > 82) return pick("ecstatic");
+  if (avg > 64) return pick("happy");
+  if (avg > 45) return pick("content");
+  return pick("sad");
+}
+
+const BOND_LEVELS = [
+  [0, "New friend"],
+  [15, "Pal"],
+  [50, "Buddy"],
+  [120, "Best friend"],
+  [250, "Soulmate"],
+  [500, "Forever pup"],
+];
+
+export function bondInfo(bond) {
+  let level = 0;
+  BOND_LEVELS.forEach(([min], i) => {
+    if (bond >= min) level = i;
+  });
+  return { level, title: BOND_LEVELS[level][1], max: BOND_LEVELS.length - 1 };
+}

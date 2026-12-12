@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Net Pet</title>
+    <meta
+      name="description"
+      content="Your very own tiny square pet that lives in your browser."
+    />
+    <meta name="theme-color" content="#fff4ec" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='10' y='18' width='80' height='70' rx='22' fill='%23ffc8a8'/><ellipse cx='37' cy='50' rx='7' ry='9' fill='%233b2f3a'/><ellipse cx='63' cy='50' rx='7' ry='9' fill='%233b2f3a'/><circle cx='26' cy='64' r='6' fill='%23ff9fb7'/><circle cx='74' cy='64' r='6' fill='%23ff9fb7'/></svg>"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <div class="identity">
+          <p class="brand">🐾 Net Pet</p>
+          <input
+            id="pet-name"
+            class="pet-name"
+            maxlength="16"
+            aria-label="Your pet's name (click to rename)"
+            spellcheck="false"
+            autocomplete="off"
+          />
+          <p class="meta"><span id="age"></span> · <span id="bond"></span></p>
+        </div>
+        <div id="mood" class="mood-chip" aria-live="polite"></div>
+      </header>
+
+      <section id="stage" class="stage" aria-label="Your pet's room">
+        <div id="window" class="window day" aria-hidden="true">
+          <div class="sun"></div>
+          <div class="cloud c1"></div>
+          <div class="cloud c2"></div>
+          <div class="stars"></div>
+        </div>
+        <div class="frame" aria-hidden="true">🦴</div>
+        <div class="door" aria-hidden="true"></div>
+        <div class="floor" aria-hidden="true"></div>
+        <div class="rug" aria-hidden="true"></div>
+        <div class="bed" aria-hidden="true"></div>
+        <div
+          id="food-bowl"
+          class="bowl food"
+          style="left: 66%"
+          aria-hidden="true"
+        >
+          <div class="contents"></div>
+        </div>
+        <div
+          id="water-bowl"
+          class="bowl water"
+          style="left: 78%"
+          aria-hidden="true"
+        >
+          <div class="contents"></div>
+        </div>
+        <div id="messes"></div>
+        <button id="ball" class="ball" aria-label="Throw the ball"></button>
+
+        <div
+          id="pet"
+          class="pet tone-good"
+          role="button"
+          tabindex="0"
+          aria-label="Pet your pet"
+        >
+          <div id="bubble" class="bubble" aria-hidden="true"></div>
+          <div class="pet-shadow"></div>
+          <div class="pet-flip">
+            <div class="pet-inner">
+              <div class="tail"></div>
+              <div class="leg l1"></div>
+              <div class="leg l2"></div>
+              <div class="leg l3"></div>
+              <div class="leg l4"></div>
+              <div class="body">
+                <div class="spot"></div>
+                <div class="face">
+                  <div class="eyes">
+                    <div class="eye"></div>
+                    <div class="eye"></div>
+                  </div>
+                  <div class="cheek left"></div>
+                  <div class="cheek right"></div>
+                  <div class="snout">
+                    <div class="nose"></div>
+                    <div class="mouth"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="ear left"></div>
+              <div class="ear right"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="particles" aria-hidden="true"></div>
+        <div class="dark-overlay" aria-hidden="true"></div>
+        <div id="away-banner" class="away-banner" hidden>Out on a walk 🌳</div>
+      </section>
+
+      <section id="needs" class="card needs" aria-label="Needs"></section>
+
+      <section class="actions" aria-label="Take care of your pet">
+        <button data-action="feed">
+          <span class="e" aria-hidden="true">🍖</span
+          ><span class="t">Feed</span>
+        </button>
+        <button data-action="water">
+          <span class="e" aria-hidden="true">💧</span
+          ><span class="t">Water</span>
+        </button>
+        <button data-action="treat">
+          <span class="e" aria-hidden="true">🦴</span
+          ><span class="t">Treat</span>
+        </button>
+        <button data-action="play">
+          <span class="e" aria-hidden="true">🎾</span
+          ><span class="t">Play</span>
+        </button>
+        <button data-action="walk">
+          <span class="e" aria-hidden="true">🌳</span
+          ><span class="t">Walk</span>
+        </button>
+        <button data-action="bath">
+          <span class="e" aria-hidden="true">🛁</span
+          ><span class="t">Bath</span>
+        </button>
+        <button data-action="train">
+          <span class="e" aria-hidden="true">🎓</span
+          ><span class="t">Train</span>
+        </button>
+        <button data-action="lights">
+          <span class="e" aria-hidden="true">🌙</span
+          ><span class="t">Lights off</span>
+        </button>
+        <button data-action="clean">
+          <span class="e" aria-hidden="true">🧹</span
+          ><span class="t">Clean</span>
+        </button>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <details class="card more">
+        <summary>Pet profile</summary>
+        <h2>Fur color</h2>
+        <div id="swatches" class="swatches"></div>
+        <h2>Tricks</h2>
+        <ul id="trick-list" class="tricks"></ul>
+        <h2>Memories</h2>
+        <dl id="stat-list" class="stats"></dl>
+        <button id="adopt" class="adopt">Adopt a new pet…</button>
+      </details>
+
+      <footer class="foot">
+        Your pet lives in this browser and keeps living while you're away. Come
+        back and visit!
+      </footer>
+    </main>
+  </body>
+</html>

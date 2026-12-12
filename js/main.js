@@ -1,0 +1,823 @@
+import { load, save, forget, COLORS } from "./state.js";
+import {
+  NEEDS,
+  NEED_META,
+  TRICKS,
+  decay,
+  mood,
+  bondInfo,
+  clamp,
+  clampNeeds,
+} from "./needs.js";
+import { PetView } from "./pet-view.js";
+import { Brain, pick, rand, isNight } from "./brain.js";
+
+const $ = (id) => document.getElementById(id);
+const loaded = load();
+const state = loaded.state;
+const view = new PetView(document);
+const places = { bed: 13, window: 42, food: 66, water: 78, door: 93 };
+const pointer = {
+  x: null,
+  clientX: 0,
+  clientY: 0,
+  lastMove: performance.now(),
+  idleNoticed: false,
+};
+const ctx = { state, view, places, change, render, cursorX: () => pointer.x };
+const brain = new Brain(ctx);
+
+/* ---------- state changes ---------- */
+
+function change(d) {
+  for (const [k, v] of Object.entries(d)) {
+    if (k === "bond") state.bond = Math.max(0, state.bond + v);
+    else if (NEEDS.includes(k)) state.needs[k] += v;
+  }
+  clampNeeds(state);
+  render();
+}
+
+let resetting = false;
+function persist() {
+  if (!resetting) save(state);
+}
+
+let statusTimer = 0;
+function announce(text) {
+  const el = $("status");
+  el.textContent = text;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => (el.textContent = ""), 5000);
+}
+
+/* ---------- rendering ---------- */
+
+const needRows = {};
+function buildNeeds() {
+  const wrap = $("needs");
+  for (const k of NEEDS) {
+    const row = document.createElement("div");
+    row.className = "need";
+    row.innerHTML = `<span class="need-icon" aria-hidden="true">${NEED_META[k].icon}</span>
+      <span class="need-label">${NEED_META[k].label}</span>
+      <div class="bar" role="progressbar" aria-label="${NEED_META[k].label}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div>`;
+    wrap.append(row);
+    needRows[k] = {
+      row,
+      bar: row.querySelector(".bar"),
+      fill: row.querySelector(".fill"),
+    };
+  }
+}
+
+function buildSettings() {
+  const sw = $("swatches");
+  for (const [name, hex] of Object.entries(COLORS)) {
+    const b = document.createElement("button");
+    b.className = "swatch";
+    b.style.background = hex;
+    b.dataset.color = name;
+    b.setAttribute("aria-label", `${name} color`);
+    b.addEventListener("click", () => {
+      state.color = name;
+      render();
+      persist();
+      view.say(pick(["ooh, fancy!", "do I look cute?", "*admires self*"]));
+    });
+    sw.append(b);
+  }
+}
+
+let lastMessKey = "";
+function renderMesses() {
+  const key = state.messes.map((m) => m.id).join(",");
+  if (key === lastMessKey) return;
+  lastMessKey = key;
+  const wrap = $("messes");
+  wrap.innerHTML = "";
+  for (const m of state.messes) {
+    const b = document.createElement("button");
+    b.className = "mess";
+    b.textContent = "💩";
+    b.style.left = `${m.x}%`;
+    b.setAttribute("aria-label", "Clean up this mess");
+    b.addEventListener("click", (e) => {
+      e.stopPropagation();
+      cleanMess(m.id);
+    });
+    wrap.append(b);
+  }
+}
+
+function formatAge() {
+  const days = Math.floor((Date.now() - state.born) / 86400000);
+  return days === 0 ? "Born today" : `${days} day${days === 1 ? "" : "s"} old`;
+}
+
+function render() {
+  const m = mood(state);
+  for (const k of NEEDS) {
+    const v = Math.round(state.needs[k]);
+    const r = needRows[k];
+    r.fill.style.width = `${v}%`;
+    r.bar.setAttribute("aria-valuenow", v);
+    r.row.classList.toggle("low", v < 25);
+    r.row.classList.toggle("mid", v >= 25 && v < 55);
+  }
+  $("mood").textContent = `${m.emoji} ${m.label}`;
+  view.setTone(m.tone);
+  view.setColor(COLORS[state.color] || COLORS.peach);
+  $("pet").setAttribute(
+    "aria-label",
+    `${state.name} is ${m.label.toLowerCase()}. Press to pet.`,
+  );
+  const nameInput = $("pet-name");
+  if (document.activeElement !== nameInput) nameInput.value = state.name;
+  $("age").textContent = formatAge();
+  const b = bondInfo(state.bond);
+  $("bond").textContent =
+    `${"♥".repeat(b.level)}${"♡".repeat(b.max - b.level)} ${b.title}`;
+  $("bond").setAttribute(
+    "aria-label",
+    `Bond: ${b.title}, level ${b.level} of ${b.max}`,
+  );
+  $("food-bowl").style.setProperty("--fill", state.food / 3);
+  $("water-bowl").style.setProperty("--fill", state.water / 3);
+  renderMesses();
+  const stage = $("stage");
+  stage.classList.toggle("dark", state.lightsOff);
+  const h = new Date().getHours();
+  const sky =
+    h >= 6 && h < 8
+      ? "dawn"
+      : h >= 8 && h < 18
+        ? "day"
+        : h >= 18 && h < 20
+          ? "dusk"
+          : "night";
+  $("window").className = `window ${sky}`;
+  stage.classList.toggle("night", sky === "night");
+  const lightsBtn = document.querySelector('[data-action="lights"]');
+  lightsBtn.querySelector(".e").textContent = state.lightsOff ? "💡" : "🌙";
+  lightsBtn.querySelector(".t").textContent = state.lightsOff
+    ? "Lights on"
+    : "Lights off";
+  const trainBtn = document.querySelector('[data-action="train"] .t');
+  trainBtn.textContent =
+    state.learned.length === TRICKS.length ? "Show off" : "Train";
+  for (const btn of document.querySelectorAll("[data-action]")) {
+    btn.disabled =
+      brain.locked ||
+      (btn.dataset.action === "clean" && state.messes.length === 0);
+  }
+  for (const s of document.querySelectorAll(".swatch"))
+    s.setAttribute("aria-pressed", s.dataset.color === state.color);
+  renderDetails();
+}
+
+function renderDetails() {
+  const list = $("trick-list");
+  list.innerHTML = TRICKS.map((t) => {
+    const learned = state.learned.includes(t.id);
+    const p = learned ? 100 : Math.round(state.tricks[t.id] || 0);
+    return `<li class="${learned ? "learned" : ""}">${learned ? "✅" : "🎓"} ${t.name}<span>${learned ? "learned" : `${p}%`}</span></li>`;
+  }).join("");
+  const st = state.stats;
+  $("stat-list").innerHTML = [
+    ["Meals served", st.feeds],
+    ["Treats", st.treats],
+    ["Pets", st.pets],
+    ["Fetches", st.plays],
+    ["Walks", st.walks],
+    ["Baths", st.baths],
+    ["Training sessions", st.lessons],
+    ["Accidents", st.accidents],
+  ]
+    .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
+    .join("");
+}
+
+/* ---------- interactions ---------- */
+
+const petTimes = [];
+function petPet(source) {
+  if (brain.locked) return;
+  const now = Date.now();
+  if (state.asleep) {
+    if (state.needs.energy < 60) {
+      view.say(
+        pick(["zzz… five more minutes", "*snore*… mm?", "*sleepy tail thump*"]),
+        2000,
+      );
+      view.burst("💤");
+      change({ love: 2 });
+      return;
+    }
+    brain.run("wake", async (h) => {
+      h.eyes("half");
+      h.pose("stretch");
+      h.say("oh! hi!! I was napping");
+      await h.wait(1500);
+    });
+    return;
+  }
+  while (petTimes.length && now - petTimes[0] > 10000) petTimes.shift();
+  petTimes.push(now);
+  state.stats.pets++;
+  change({ love: 6, fun: 1, bond: 1 });
+  view.burst("❤️", source === "tap" ? 2 : 1, 20);
+  announce(`You pet ${state.name}.`);
+  if (petTimes.length > 9 && state.needs.energy < 45) {
+    petTimes.length = 0;
+    brain.run("overpet", async (h) => {
+      h.eyes("half");
+      h.say("okay okay… that's enough pets for now");
+      await h.wait(900);
+      await h.walkTo(view.x < 50 ? view.x + 30 : view.x - 30);
+      h.pose("sit");
+      await h.wait(1500);
+    });
+    return;
+  }
+  if (["eat", "drink", "fetch", "bath", "train"].includes(brain.current)) {
+    view.setWagFast(true);
+    return;
+  }
+  brain.run("petted", async (h) => {
+    h.pose("wiggle");
+    h.eyes("happy");
+    h.wag(true);
+    h.say(
+      pick(
+        state.needs.love > 85
+          ? ["I love you!!", "*melts*", "best. human. ever.", "*happy wiggle*"]
+          : [
+              "hehe",
+              "more please!",
+              "*leans into your hand*",
+              "that spot!! that spot!",
+            ],
+      ),
+    );
+    await h.wait(1600);
+    h.pose("sit");
+    await h.wait(700);
+  });
+}
+
+function cleanMess(id) {
+  const mess = state.messes.find((m) => m.id === id);
+  state.messes = state.messes.filter((m) => m.id !== id);
+  if (mess) view.burstAt(mess.x, "✨", 2, 16, 6);
+  change({ hygiene: 6, bond: 1 });
+  announce("All clean!");
+  persist();
+  if (!state.asleep && !brain.locked && Math.random() < 0.6)
+    view.say(pick(["thank you… 😳", "sorry about that", "much better!"]));
+}
+
+const actions = {
+  feed() {
+    if (state.food >= 3) return view.say("my bowl's already full!");
+    state.food = 3;
+    state.stats.feeds++;
+    change({ bond: 1 });
+    view.burstAt(places.food, "🍖", 2);
+    announce(`You filled ${state.name}'s food bowl.`);
+    if (state.needs.hunger < 75 && !state.asleep) brain.runBehavior("eat");
+    else if (!state.asleep)
+      view.say(
+        pick([
+          "I'll save it for later!",
+          "ooh, for me?",
+          "*sniffs bowl approvingly*",
+        ]),
+      );
+  },
+  water() {
+    if (state.water >= 3) return view.say("water bowl is already full");
+    state.water = 3;
+    change({ bond: 1 });
+    view.burstAt(places.water, "💧", 2);
+    announce(`You filled ${state.name}'s water bowl.`);
+    if (state.needs.thirst < 75 && !state.asleep) brain.runBehavior("drink");
+    else if (!state.asleep) view.say("thanks! not thirsty yet");
+  },
+  treat() {
+    const now = Date.now();
+    state.treatTimes = state.treatTimes.filter((t) => now - t < 10 * 60000);
+    state.treatTimes.push(now);
+    state.stats.treats++;
+    announce(`You gave ${state.name} a treat.`);
+    if (state.treatTimes.length > 4) {
+      state.tummyUntil = now + 5 * 60000;
+      change({ fun: -10, hunger: 4 });
+      brain.run("tummy", async (h) => {
+        h.pose("sulk");
+        h.eyes("half");
+        h.say("ugh… my tummy… too many treats 🤢", 3000);
+        await h.wait(3000);
+      });
+      return;
+    }
+    change({ hunger: 8, love: 6, fun: 3, bond: 2 });
+    brain.run("treat", async (h) => {
+      h.eyes("wide");
+      h.say(pick(["TREAT!!", "for me?!", "*gobbles*"]));
+      h.pose("jump");
+      h.wag(true);
+      h.burst("🦴", 1);
+      await h.wait(1300);
+      h.pose("sit");
+      h.eyes("happy");
+      await h.wait(800);
+    });
+  },
+  play() {
+    if (brain.locked) return;
+    const target = view.x < 50 ? rand(62, 92) : rand(8, 38);
+    view.throwBall(pointer.x ?? clamp(view.x + 10, 5, 95), target);
+    state.ball.x = target;
+    announce("You threw the ball!");
+    if (state.asleep && state.needs.energy < 50) return view.say("zzz…");
+    if (state.needs.energy < 12) return view.say("…too tired to chase it");
+    brain.run("fetch", async (h) => {
+      h.eyes("wide");
+      h.say("!!!");
+      await h.wait(450);
+      h.eyes(null);
+      await h.walkTo(target, true);
+      h.hold(true);
+      h.burst("✨", 2);
+      await h.walkTo(pointer.x ?? 50, true);
+      h.hold(false);
+      h.pose("beg");
+      h.wag(true);
+      state.stats.plays++;
+      h.change({ fun: 18, energy: -6, love: 3, bond: 2 });
+      h.say(pick(["again! again!", "throw it!!", "*drops ball at your feet*"]));
+      await h.wait(1800);
+    });
+  },
+  walk() {
+    if (brain.locked) return;
+    if (state.needs.energy < 10) {
+      view.say("too sleepy for a walk…");
+      return;
+    }
+    announce(`You take ${state.name} for a walk.`);
+    brain.run(
+      "walk",
+      async (h) => {
+        brain.locked = true;
+        render();
+        try {
+          h.pose("jump");
+          h.wag(true);
+          h.say("W-WALK?!?! 🐕");
+          h.burst("✨", 3);
+          await h.wait(1200);
+          await h.walkTo(118, true);
+          $("away-banner").hidden = false;
+          await h.wait(6500);
+          state.stats.walks++;
+          h.change({
+            bladder: 100,
+            fun: 25,
+            energy: -12,
+            hygiene: -8,
+            love: 8,
+            bond: 3,
+          });
+          $("away-banner").hidden = true;
+          await h.walkTo(68, true);
+          h.pose("sit");
+          h.eyes("happy");
+          h.say(
+            pick([
+              "that was the BEST walk",
+              "I saw 3 dogs and a leaf!!",
+              "I smelled EVERYTHING",
+            ]),
+          );
+          h.burst("❤️", 3);
+          await h.wait(1800);
+        } finally {
+          brain.locked = false;
+          $("away-banner").hidden = true;
+          render();
+          persist();
+        }
+      },
+      { force: true },
+    );
+  },
+  bath() {
+    if (brain.locked) return;
+    announce(`Bath time for ${state.name}.`);
+    brain.run("bath", async (h) => {
+      h.say(
+        state.needs.hygiene < 40
+          ? "okay… I do smell a little"
+          : "nooo not the bath!",
+      );
+      h.pose("bath");
+      h.eyes("half");
+      for (let i = 0; i < 6; i++) {
+        h.burst("🫧", 2, 30);
+        await h.wait(420);
+      }
+      h.pose("shake");
+      h.eyes("closed");
+      h.say("*shake shake shake*");
+      h.burst("💧", 3, 40);
+      await h.wait(1200);
+      state.stats.baths++;
+      h.change({ hygiene: 100, fun: -6, love: 3, bond: 1 });
+      h.pose("sit");
+      h.eyes("happy");
+      h.say("…I do feel fluffy ✨");
+      await h.wait(1500);
+    });
+  },
+  lights() {
+    state.lightsOff = !state.lightsOff;
+    render();
+    persist();
+    if (state.lightsOff) {
+      announce("Lights out. Goodnight!");
+      if (brain.locked) return;
+      if (state.needs.energy < 85) brain.runBehavior("nap");
+      else view.say("but I'm not sleepy!");
+      return;
+    }
+    announce("Lights on.");
+    if (!state.asleep || brain.locked) return;
+    if (state.needs.energy >= 60) {
+      brain.run("wake", async (h) => {
+        h.eyes("half");
+        h.pose("stretch");
+        h.say("*blinks* is it morning?");
+        await h.wait(1500);
+      });
+    } else view.say("*squints*… zzz");
+  },
+  train() {
+    if (brain.locked) return;
+    if (state.needs.energy < 12) return view.say("too tired to learn…");
+    state.stats.lessons++;
+    const next = TRICKS.find((t) => !state.learned.includes(t.id));
+    if (!next) return showOff();
+    const m = mood(state);
+    const toneBonus = { great: 0.15, good: 0.08, ok: 0, bad: -0.15 }[m.tone];
+    const chance = clamp(
+      0.3 + bondInfo(state.bond).level * 0.08 + toneBonus,
+      0.15,
+      0.9,
+    );
+    announce(`You ask ${state.name} to ${next.name.toLowerCase()}.`);
+    brain.run("train", async (h) => {
+      await h.walkTo(50);
+      h.face(pointer.x);
+      h.pose("sit");
+      h.say("*tilts head*");
+      await h.wait(900);
+      h.change({ energy: -4, fun: 4, bond: 1 });
+      if (Math.random() > chance) {
+        h.pose(pick(["sniff", "chase", "wiggle"]));
+        h.say(
+          pick(["…was that it?", "*does something else entirely*", "huh?"]),
+        );
+        await h.wait(1500);
+        announce(`Not quite. Keep practicing ${next.name}!`);
+        return;
+      }
+      h.pose(next.pose);
+      if (next.pose === "dead") h.eyes("closed");
+      await h.wait(1600);
+      state.tricks[next.id] = Math.min(100, (state.tricks[next.id] || 0) + 34);
+      h.pose("sit");
+      h.eyes("happy");
+      if (state.tricks[next.id] >= 100) {
+        state.learned.push(next.id);
+        h.change({ bond: 4, love: 4 });
+        h.say(`I learned "${next.name}"!! 🎓`, 3000);
+        h.burst("🎉", 3, 40);
+        announce(`${state.name} learned ${next.name}!`);
+      } else {
+        h.say(pick(["did I do it?", "like that?!", "treat??"]));
+        h.burst("⭐", 1);
+        announce(`Good job! ${next.name}: ${state.tricks[next.id]}% learned.`);
+      }
+      persist();
+      await h.wait(1600);
+    });
+  },
+  clean() {
+    if (!state.messes.length) return;
+    state.messes = [];
+    change({ hygiene: 10, bond: 1 });
+    announce("You cleaned up the room.");
+    persist();
+    if (!state.asleep)
+      view.say(pick(["thank you… 😳", "sorry about that", "much better!"]));
+  },
+};
+
+function showOff() {
+  const t = TRICKS.find((x) => x.id === pick(state.learned));
+  announce(`${state.name} shows off: ${t.name}!`);
+  brain.run("train", async (h) => {
+    await h.walkTo(50);
+    h.say(`${t.name.toLowerCase()}? easy!`);
+    await h.wait(600);
+    h.pose(t.pose);
+    if (t.pose === "dead") h.eyes("closed");
+    await h.wait(1600);
+    h.pose("sit");
+    h.eyes("happy");
+    h.burst("⭐", 3);
+    h.change({ fun: 4, love: 2, energy: -2, bond: 1 });
+    await h.wait(900);
+  });
+}
+
+function onAccident() {
+  announce(`Uh oh, ${state.name} had an accident. Take them on walks!`);
+  if (brain.locked) return;
+  brain.run("accident", async (h) => {
+    h.pose("sulk");
+    h.eyes("half");
+    h.say("oops… I couldn't hold it 😳", 3000);
+    await h.wait(2800);
+  });
+}
+
+/* ---------- autonomous reactions to the user ---------- */
+
+function stagePercent(clientX) {
+  const r = $("stage").getBoundingClientRect();
+  return clamp(((clientX - r.left) / r.width) * 100, 6, 92);
+}
+
+const clickTimes = [];
+function onStageClick(e) {
+  if (e.target.closest("#pet, #ball, .mess")) return;
+  const now = Date.now();
+  while (clickTimes.length && now - clickTimes[0] > 1500) clickTimes.shift();
+  clickTimes.push(now);
+  if (brain.locked || state.asleep) return;
+  if (clickTimes.length >= 5) {
+    clickTimes.length = 0;
+    brain.run("startle", async (h) => {
+      h.eyes("wide");
+      h.pose("jump");
+      h.say(pick(["eep!", "whoa whoa whoa", "what was THAT?!"]));
+      await h.wait(1200);
+    });
+    return;
+  }
+  const x = stagePercent(e.clientX);
+  if (state.needs.love < 30 && Math.random() < 0.5) {
+    view.faceToward(x);
+    view.say(pick(["…", "*pretends not to notice*", "hmph."]));
+    return;
+  }
+  brain.run("come", async (h) => {
+    h.say(pick(["coming!", "yes?", "*trots over*", "what is it?"]), 1600);
+    await h.walkTo(x, state.needs.energy > 50);
+    h.pose("sit");
+    h.wag(true);
+    await h.wait(1400);
+  });
+}
+
+function setupPointer() {
+  document.addEventListener("pointermove", (e) => {
+    pointer.clientX = e.clientX;
+    pointer.clientY = e.clientY;
+    pointer.lastMove = performance.now();
+    pointer.idleNoticed = false;
+    const r = $("stage").getBoundingClientRect();
+    const inside = e.clientY > r.top && e.clientY < r.bottom + 260;
+    pointer.x = inside ? stagePercent(e.clientX) : null;
+  });
+  let stroke = 0;
+  let last = null;
+  const pet = $("pet");
+  pet.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" && e.buttons === 0) return;
+    if (last) stroke += Math.hypot(e.clientX - last.x, e.clientY - last.y);
+    last = { x: e.clientX, y: e.clientY };
+    if (stroke > 260) {
+      stroke = 0;
+      petPet("stroke");
+    }
+  });
+  pet.addEventListener("pointerleave", () => {
+    last = null;
+    stroke = 0;
+  });
+  pet.addEventListener("click", () => petPet("tap"));
+  pet.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      petPet("tap");
+    }
+  });
+  $("ball").addEventListener("click", (e) => {
+    e.stopPropagation();
+    actions.play();
+  });
+  $("stage").addEventListener("click", onStageClick);
+}
+
+function checkIdle() {
+  if (pointer.idleNoticed || brain.locked || state.asleep || brain.current)
+    return;
+  if (performance.now() - pointer.lastMove < 60000 || document.hidden) return;
+  pointer.idleNoticed = true;
+  brain.run("lookForYou", async (h) => {
+    await h.walkTo(50);
+    h.eyes("wide");
+    h.pose("sit");
+    h.say(
+      pick(["hello? …you still there?", "*looks for you*", "are you busy?"]),
+      3000,
+    );
+    await h.wait(3000);
+  });
+}
+
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    persist();
+    return;
+  }
+  const gone = Date.now() - hiddenAt;
+  if (gone < 20000 || brain.locked) return;
+  if (state.asleep) return view.say("*ear twitch*");
+  brain.run("welcomeBack", async (h) => {
+    h.pose("jump");
+    h.wag(true);
+    h.eyes("wide");
+    h.say(
+      pick(["you came back!!", "where did you go?!", "I waited right here!"]),
+    );
+    h.burst("❤️", 2);
+    await h.wait(1600);
+  });
+});
+
+let resizeTimer = 0;
+let lastResizeReaction = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (state.asleep || brain.locked || Date.now() - lastResizeReaction < 30000)
+      return;
+    lastResizeReaction = Date.now();
+    brain.run("resize", async (h) => {
+      h.eyes("wide");
+      h.pose("jump");
+      h.say("whoa! the room moved!");
+      await h.wait(1300);
+    });
+  }, 300);
+});
+
+/* ---------- greeting ---------- */
+
+function formatDuration(ms) {
+  const mins = Math.round(ms / 60000);
+  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"}`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 48)
+    return `${hrs} hour${hrs === 1 ? "" : "s"}${mins % 60 ? ` ${mins % 60}m` : ""}`;
+  return `${Math.floor(hrs / 24)} days`;
+}
+
+function greet() {
+  if (loaded.fresh) {
+    announce(
+      "Meet your new Net Pet! Tap them to pet them, and use the buttons below to take care of them.",
+    );
+    brain.run("intro", async (h) => {
+      await h.wait(600);
+      h.pose("jump");
+      h.wag(true);
+      h.say(`hi!! I'm ${state.name}! 🐾`, 3000);
+      h.burst("✨", 3);
+      await h.wait(2200);
+      h.pose("sit");
+      h.say("tap me for pets!", 3000);
+      await h.wait(2500);
+    });
+    return;
+  }
+  const away = loaded.away;
+  if (away < 5 * 60000) return;
+  const extra = loaded.accidents
+    ? " There was an accident while you were out."
+    : "";
+  announce(`${state.name} was home alone for ${formatDuration(away)}.${extra}`);
+  if (state.asleep) return;
+  if (state.needs.love > 40) {
+    brain.run("greet", async (h) => {
+      h.wag(true);
+      h.say("YOU'RE BACK!!!", 2400);
+      for (const x of [30, 70, 50]) {
+        await h.walkTo(x, true);
+        h.burst("❤️", 1);
+      }
+      h.pose("jump");
+      h.eyes("happy");
+      h.say(away > 3600000 ? "I missed you SO much" : "I missed you!");
+      await h.wait(2000);
+    });
+  } else {
+    brain.run("greet", async (h) => {
+      h.pose("sulk");
+      h.eyes("half");
+      h.say("…oh. you're back.", 2400);
+      await h.wait(2600);
+      h.pose("sit");
+      h.eyes(null);
+      h.say("…I missed you though.", 2400);
+      await h.wait(2400);
+    });
+  }
+}
+
+/* ---------- boot ---------- */
+
+function boot() {
+  buildNeeds();
+  buildSettings();
+  setupPointer();
+  for (const btn of document.querySelectorAll("[data-action]")) {
+    btn.addEventListener("click", () => {
+      actions[btn.dataset.action]();
+      persist();
+    });
+  }
+  const nameInput = $("pet-name");
+  nameInput.addEventListener("input", () => {
+    state.name = nameInput.value.trim().slice(0, 16) || "Pixel";
+    render();
+  });
+  nameInput.addEventListener("change", () => {
+    persist();
+    if (!state.asleep) view.say(`${state.name}? I love it!`);
+  });
+  $("adopt").addEventListener("click", () => {
+    if (
+      !confirm(
+        `Say goodbye to ${state.name} and adopt a brand new pet? This can't be undone.`,
+      )
+    )
+      return;
+    resetting = true;
+    forget();
+    location.reload();
+  });
+
+  view.place(state.asleep ? places.bed : 50);
+  view.setBall(state.ball.x);
+  if (state.asleep) {
+    view.setPose("sleep");
+    view.setEyes("closed");
+  }
+  render();
+
+  let last = performance.now();
+  const frame = (now) => {
+    view.update(Math.min(0.1, (now - last) / 1000));
+    last = now;
+    if (!state.asleep) view.lookAt(pointer.clientX, pointer.clientY);
+    brain.tick(now);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  let lastTick = Date.now();
+  setInterval(() => {
+    const now = Date.now();
+    const events = decay(state, (now - lastTick) / 60000);
+    lastTick = now;
+    if (events.includes("accident")) onAccident();
+    render();
+    checkIdle();
+  }, 1000);
+  setInterval(persist, 5000);
+  window.addEventListener("pagehide", persist);
+  persist();
+  greet();
+  if (isNight() && !state.asleep && state.needs.energy < 60)
+    setTimeout(() => view.say("*yawn* it's late…"), 6000);
+}
+
+boot();
