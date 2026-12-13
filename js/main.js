@@ -9,16 +9,18 @@ import {
   clamp,
   clampNeeds,
 } from "./needs.js";
-import { PetView } from "./pet-view.js";
+import { PetView, PLACES } from "./pet-view.js";
 import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
+import { setupPwa } from "./pwa.js";
 
 const $ = (id) => document.getElementById(id);
 const loaded = load();
 const state = loaded.state;
 const view = new PetView(document);
-const places = { bed: 13, window: 42, food: 66, water: 78, door: 93 };
+const places = PLACES;
 const pointer = {
   x: null,
+  z: null,
   clientX: 0,
   clientY: 0,
   lastMove: performance.now(),
@@ -31,6 +33,7 @@ const ctx = {
   change,
   render,
   cursorX: () => pointer.x,
+  cursorZ: () => pointer.z,
   onLightsAutoOn: () => {
     const now = $("status").textContent;
     announce(`${now ? `${now} ` : ""}${state.name} is awake, so the lights are back on.`);
@@ -100,25 +103,8 @@ function buildSettings() {
   }
 }
 
-let lastMessKey = "";
 function renderMesses() {
-  const key = state.messes.map((m) => m.id).join(",");
-  if (key === lastMessKey) return;
-  lastMessKey = key;
-  const wrap = $("messes");
-  wrap.innerHTML = "";
-  for (const m of state.messes) {
-    const b = document.createElement("button");
-    b.className = "mess";
-    b.textContent = "💩";
-    b.style.left = `${m.x}%`;
-    b.setAttribute("aria-label", "Clean up this mess");
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      cleanMess(m.id);
-    });
-    wrap.append(b);
-  }
+  view.setMesses(state.messes, cleanMess);
 }
 
 function formatAge() {
@@ -153,14 +139,14 @@ function render() {
     "aria-label",
     `Bond: ${b.title}, level ${b.level} of ${b.max}`,
   );
-  $("food-bowl").style.setProperty("--fill", state.food / 3);
-  $("water-bowl").style.setProperty("--fill", state.water / 3);
+  view.setBowls(state.food, state.water);
   renderMesses();
   const stage = $("stage");
   stage.classList.toggle("dark", state.lightsOff);
   const sky = skyPhase();
-  $("window").className = `window ${sky}`;
+  stage.dataset.sky = sky;
   stage.classList.toggle("night", sky === "night");
+  view.setRoom({ sky, lightsOff: state.lightsOff });
   const lightsBtn = document.querySelector('[data-action="lights"]');
   lightsBtn.querySelector(".e").textContent = state.lightsOff ? "💡" : "🌙";
   lightsBtn.querySelector(".t").textContent = state.lightsOff
@@ -274,7 +260,7 @@ function petPet(source) {
 function cleanMess(id) {
   const mess = state.messes.find((m) => m.id === id);
   state.messes = state.messes.filter((m) => m.id !== id);
-  if (mess) view.burstAt(mess.x, "✨", 2, 16, 6);
+  if (mess) view.burstAtMess(mess);
   change({ hygiene: 6, bond: 1 });
   announce("All clean!");
   persist();
@@ -360,7 +346,7 @@ const actions = {
   play() {
     if (brain.locked) return;
     const target = view.x < 50 ? rand(62, 92) : rand(8, 38);
-    view.throwBall(pointer.x ?? clamp(view.x + 10, 5, 95), target);
+    view.throwBall(pointer.x ?? clamp(view.x + 10, 5, 95), target, pointer.z ?? 2.6);
     state.ball.x = target;
     announce("You threw the ball!");
     if (state.asleep && state.needs.energy < 50) return view.say("zzz…");
@@ -370,10 +356,10 @@ const actions = {
       h.say("!!!");
       await h.wait(450);
       h.eyes(null);
-      await h.walkTo(target, true);
+      await h.walkTo(target, true, view.ballLandingZ);
       h.hold(true);
       h.burst("✨", 2);
-      await h.walkTo(pointer.x ?? 50, true);
+      await h.walkTo(pointer.x ?? 50, true, pointer.z ?? 2.4);
       h.hold(false);
       h.pose("beg");
       h.wag(true);
@@ -494,8 +480,8 @@ const actions = {
     );
     announce(`You ask ${state.name} to ${next.name.toLowerCase()}.`);
     brain.run("train", async (h) => {
-      await h.walkTo(50);
-      h.face(pointer.x);
+      await h.walkTo(50, false, 1.4);
+      h.face(pointer.x, pointer.z);
       h.pose("sit");
       h.say("*tilts head*");
       await h.wait(900);
@@ -574,14 +560,11 @@ function onAccident() {
 
 /* ---------- autonomous reactions to the user ---------- */
 
-function stagePercent(clientX) {
-  const r = $("stage").getBoundingClientRect();
-  return clamp(((clientX - r.left) / r.width) * 100, 6, 92);
-}
-
 const clickTimes = [];
 function onStageClick(e) {
   if (e.target.closest("#pet, #ball, .mess")) return;
+  const spot = view.floorAt(e.clientX, e.clientY);
+  if (!spot) return; // walls and empty space around the room
   const now = Date.now();
   while (clickTimes.length && now - clickTimes[0] > 1500) clickTimes.shift();
   clickTimes.push(now);
@@ -601,15 +584,14 @@ function onStageClick(e) {
     });
     return;
   }
-  const x = stagePercent(e.clientX);
   if (state.needs.love < 30 && Math.random() < 0.5) {
-    view.faceToward(x);
+    view.faceToward(spot.pct, spot.z);
     view.say(pick(["…", "*pretends not to notice*", "hmph."]));
     return;
   }
   brain.run("come", async (h) => {
     h.say(pick(["coming!", "yes?", "*trots over*", "what is it?"]), 1600);
-    await h.walkTo(x, state.needs.energy > 50);
+    await h.walkTo(spot.pct, state.needs.energy > 50, spot.z);
     h.pose("sit");
     h.wag(true);
     await h.wait(1400);
@@ -622,9 +604,15 @@ function setupPointer() {
     pointer.clientY = e.clientY;
     pointer.lastMove = performance.now();
     pointer.idleNoticed = false;
-    const r = $("stage").getBoundingClientRect();
-    const inside = e.clientY > r.top && e.clientY < r.bottom + 260;
-    pointer.x = inside ? stagePercent(e.clientX) : null;
+    const spot = view.floorAt(e.clientX, e.clientY);
+    if (spot) {
+      pointer.x = spot.pct;
+      pointer.z = spot.z;
+      return;
+    }
+    // Over the care panel (below the room, or beside it in landscape), keep the last floor spot
+    // so Play throws from (and fetch returns to) where you were pointing. Anywhere else, forget it.
+    if (!e.target.closest?.(".care")) pointer.x = pointer.z = null;
   });
   let stroke = 0;
   let last = null;
@@ -779,6 +767,7 @@ function greet() {
 /* ---------- boot ---------- */
 
 function boot() {
+  setupPwa($("app-button"));
   buildNeeds();
   buildSettings();
   setupPointer();

@@ -1,11 +1,13 @@
 # Net Pet: Product Spec
 
-Status: **v1.1**. This is the source of truth for QA. Every requirement has an ID (`NP-…`) and a pass/fail acceptance check. When behavior changes, update this file in the same commit. Requirements covered by the automated suite (`npm test`, §18) are named in its output.
+Status: **v1.2** (3D room, installable full-screen app). This is the source of truth for QA. Every requirement has an ID (`NP-…`) and a pass/fail acceptance check. When behavior changes, update this file in the same commit. Requirements covered by the automated suite (`npm test`, §18) are named in its output.
 
 - [1. Product overview](#1-product-overview)
 - [2. Glossary and conventions](#2-glossary-and-conventions)
 - [3. Platform and non-functional requirements](#3-platform-and-non-functional-requirements)
 - [4. Layout](#4-layout)
+- [4a. The 3D room](#4a-the-3d-room)
+- [4b. Installable full-screen app](#4b-installable-full-screen-app)
 - [5. Needs](#5-needs)
 - [6. Mood](#6-mood)
 - [7. Bond](#7-bond)
@@ -26,7 +28,7 @@ Status: **v1.1**. This is the source of truth for QA. Every requirement has an I
 
 ## 1. Product overview
 
-Net Pet is a single-page browser toy: a small, square, dog-like pet that lives in a room on the page. The owner keeps it fed, watered, loved, entertained, rested, clean and walked. The pet acts on its own, reacts to the owner, learns tricks, and grows a bond with them. It keeps living (needs keep changing) while the page is closed.
+Net Pet is a single-page browser toy: a small, square, dog-like pet that lives in a 3D room on the page, seen from above at an angle like a cut-away dollhouse (the isometric view of life-sim games). The owner keeps it fed, watered, loved, entertained, rested, clean and walked. The pet acts on its own, reacts to the owner, learns tricks, and grows a bond with them. It keeps living (needs keep changing) while the page is closed.
 
 **Goals**
 - Feels alive: the pet is always doing something, reacts to the owner, and has a visible mood.
@@ -46,23 +48,23 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 | Term | Meaning |
 | --- | --- |
 | Need | One of 7 meters, 0–100 (100 = fully satisfied). |
-| Stage / room | The `#stage` area where the pet lives. Horizontal positions are in % of stage width (0 = left, 100 = right). |
+| Stage / room | The `#stage` area where the 3D room is drawn. Positions across the room are in % (0 = left wall, 100 = right edge); the pet also moves in depth (back wall to front edge). |
 | Behavior | One thing the pet is doing (wander, eat, fetch…). Only one runs at a time; starting a new one cancels the current one. |
 | Locked | While a walk is in progress, all action buttons are disabled and no other behavior can start. |
 | Status line | `#status`. Announces what just happened; clears itself 5 s after the last message. |
 | Speech bubble | `#bubble` above the pet. Text varies (picked at random from a set); QA should check that a bubble appears, not its exact words, unless a line is quoted as fixed below. |
 | Save | `localStorage` key `netpet:v1`. |
 
-Fixed room landmarks (stage %): bed 13, window 42, food bowl 66, water bowl 78, door 93.
+Fixed room landmarks (% across): bed 13, window 42, food bowl 66, water bowl 78, door 93. Each is a fixed spot on the floor in front of that object.
 
 ## 3. Platform and non-functional requirements
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-PLAT-01 | Runs as static files (HTML, CSS, ES modules). No build step, no runtime dependencies, no network requests besides the page's own files. | Serving the repo root with any static server works; the Network tab shows only same-origin requests. |
-| NP-PLAT-02 | Works in current Chrome, Safari, Firefox and Edge, desktop and mobile. | Smoke test (§18) passes in each. |
+| NP-PLAT-01 | Runs as static files (HTML, CSS, ES modules). No build step. The only runtime dependency is Three.js (r187), vendored as one file in `vendor/` with its license; no CDN and no network requests besides the page's own files. | Serving the repo root with any static server works; the Network tab shows only same-origin requests. |
+| NP-PLAT-02 | Works in current Chrome, Safari, Firefox and Edge, desktop and mobile, with WebGL. Without WebGL, see NP-3D-05. | Smoke test (§18) passes in each. |
 | NP-PLAT-03 | No errors or warnings in the console during normal use. | Console is clean through the full smoke test. |
-| NP-PLAT-04 | Responsive from 320 px to desktop widths, with no horizontal scrolling. Below 420 px wide, the needs list is one column and the action buttons are 3 per row. | At 320, 375 and 1280 px, `scrollWidth <= innerWidth`; layout as stated. |
+| NP-PLAT-04 | Responsive from 320 px to desktop widths, with no horizontal scrolling. Below 420 px wide, the needs list is one column and the action buttons are 3 per row. Landscape screens 600 px or wider use the side-by-side layout (NP-PWA-08). | At 320, 375 and 1280 px, `scrollWidth <= innerWidth`; layout as stated. |
 | NP-PLAT-05 | If `localStorage` is unavailable (private mode, quota), the pet still works for the visit; saving fails silently. | With storage throwing, the page loads and plays with no uncaught errors. |
 | NP-PLAT-06 | Animations are smooth (driven by `requestAnimationFrame`); a backgrounded tab does not cause jumps larger than 0.1 s of movement per frame when it returns. | Switch tabs for 1 min and return: the pet doesn't teleport across the room. |
 | NP-PLAT-07 | Needs update once per second while open. | Watch a bar for 60 s: it moves in small steps, about once a second. |
@@ -72,7 +74,7 @@ Fixed room landmarks (stage %): bed 13, window 42, food bowl 66, water bowl 78, 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | NP-UI-01 | Header shows brand "🐾 Net Pet", the editable pet name, age, bond hearts and title, and a mood chip on the right. | All present on load. |
-| NP-UI-02 | Room shows a window (sky depends on time of day), wall frame, door, floor, rug, bed, food bowl, water bowl, ball, messes (if any) and the pet. | All present. |
+| NP-UI-02 | The room (NP-3D-01) shows a window (sky depends on time of day), picture frame, door, floor, rug, bed, lamp, toy basket, food bowl, water bowl, ball, messes (if any) and the pet. | All present. |
 | NP-UI-03 | Needs card shows 7 rows in this order: Food, Water, Love, Fun, Energy, Clean, Potty, each with an icon and a bar. | Order and labels match. |
 | NP-UI-04 | Action row has 9 buttons in this order: Feed, Water, Treat, Play, Walk, Bath, Train, Lights off, Clean. | Order and labels match. |
 | NP-UI-05 | Status line sits below the actions. | Present; empty when nothing has happened for 5 s. |
@@ -80,8 +82,36 @@ Fixed room landmarks (stage %): bed 13, window 42, food bowl 66, water bowl 78, 
 | NP-UI-07 | Footer reads "Your pet lives in this browser and keeps living while you're away. Come back and visit!" | Text matches. |
 | NP-UI-08 | Age reads "Born today" on day 0, then "1 day old", "N days old" (whole days since adoption). | Set `born` back 1 and 3 days: shows "1 day old", "3 days old". |
 | NP-UI-09 | Need bars: width equals the rounded value in %. Below 25 the row is styled as low (warning), 25–54 as mid, 55+ normal. | Set a need to 20, 40, 80: row gets `low`, `mid`, neither. |
-| NP-UI-10 | Food and water bowls show how full they are (0–3 portions). | Bowl contents shrink as the pet eats. |
-| NP-UI-11 | The pet's speech bubble stays inside the room near the left and right edges. | Pet at x < 18 or x > 82: bubble isn't clipped. |
+| NP-UI-10 | Food and water bowls show how full they are (0–3 portions): the food mound and the water level shrink, and an empty bowl looks empty. | Bowl contents shrink as the pet eats. |
+| NP-UI-11 | The pet's speech bubble floats above the pet wherever it is, and stays inside the stage near the left and right edges. | Pet near the left wall or the door: bubble isn't clipped. |
+
+## 4a. The 3D room
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| NP-3D-01 | The room is drawn in 3D (WebGL, Three.js) as a cut-away diorama: a wooden plank floor on a visible slab, a back wall and a left wall with striped wallpaper and a rail, and no front or right walls, so the whole room is visible. Objects: window with curtains and a plant on the sill, door with frame and knob, bed with cushion and pillow, standing lamp, round rug, toy basket, picture frame with a bone, food and water bowls. The pet, ball and messes are 3D too. Objects cast soft shadows on the floor. | Load the page: all items are present and shaded, not flat. |
+| NP-3D-02 | The camera is fixed: orthographic, looking down at the room from the front-right (isometric). The whole room always fits the stage at any size. The stage is 5:4, at most 60% of the window height and at least 250 px tall. | At 320, 375, 580 and 1280 px wide, no part of the room is cut off. |
+| NP-3D-03 | Lighting follows the time of day (NP-TIME-01): the window shows a dawn, day, dusk or night sky (with sun, clouds, moon or stars); the room is dimmer and bluer at night; the bedside lamp glows at dusk and night. With the lights off, the room goes dark blue, the lamp is off, and only moonlight from the window remains. | Fake the clock to each phase; toggle the lights. |
+| NP-3D-04 | The pet, ball and each mess have an invisible button that follows them on screen, so clicking or tapping the 3D object, keyboard focus and screen readers all work. The speech bubble and particles (hearts, sparkles, 💤) appear over the object they belong to. | Click the pet, ball and a mess where they're drawn; each reacts. Tab to each: a focus ring shows on the object. |
+| NP-3D-05 | Without WebGL, the page doesn't break: a note says "Your browser can't show the 3D room, but your pet is still here.", every button still works and needs, mood and saving still run. | Launch with WebGL disabled: no errors; Feed and petting work. |
+| NP-3D-06 | The pet moves anywhere on the floor, not only left and right. Landmarks are fixed spots in front of their object. It walks to the clicked floor spot (NP-INT-ROOM-01), fetches the ball wherever it lands, and turns to face where it's going. When idle it turns toward you (the camera) unless it's looking at something (a bowl, the window, the cursor). On a walk it goes out through the door and is hidden while outside; it comes back in through the door. It lies on the bed when it sleeps there. | Watch each case. |
+| NP-3D-07 | The pet is a 3D rounded-cube puppy with floppy ears, four legs, a tail, a face (eyes with highlights, cheeks, snout, nose, mouth) and a side spot. Fur color (NP-PROF-01) recolors the body and legs; ears, tail and spot are a darker shade. Every pose is distinct: idle (breathing), walk and run (leg swing, bob), sit, beg, eat, sniff, sleep (lying down, legs tucked), jump, spin, chase (tail), roll, play dead (on its back), wiggle, shake, stretch, bark, paw, high five, sulk (facing away, ears down), bath (foam bubbles). Eyes show normal, closed, half, happy and wide, and blink. The tail wags faster when excited and slowly when the mood is bad; ears droop when the mood is bad. | Trigger each pose (most through actions and tricks); compare to the list. |
+| NP-3D-08 | Rendering stays smooth: one shadow-casting light, pixel ratio capped at 2, no per-frame allocations that grow over time. | Leave the page open 10 minutes: animation stays smooth and memory doesn't keep rising. |
+
+## 4b. Installable full-screen app
+
+Net Pet is a Progressive Web App: it can be installed to the home screen or desktop, opens full screen like a native app, and works offline.
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| NP-PWA-01 | `manifest.webmanifest` is linked from the page and declares: name and short name "Net Pet", a description, `start_url` and `scope` "./" (so it works from a sub-path such as GitHub Pages), `display` "fullscreen" with `display_override` ["fullscreen", "standalone"] (browsers that can't do full screen fall back to standalone), any orientation, and the page's cream color as theme and background color. | Chrome DevTools → Application → Manifest shows no errors or warnings, and the app is installable. |
+| NP-PWA-02 | Icons are the pet's face on a soft pink background: 192 px and 512 px (purpose "any") and a 512 px maskable icon with the face inside the safe zone. A 32 px favicon and a 180 px Apple touch icon are provided too. | Each file exists at its declared size; the maskable icon looks right in a circle mask (maskable.app or DevTools). |
+| NP-PWA-03 | A service worker (`sw.js`) caches every file the app needs (page, styles, scripts, Three.js, icons) on first visit. It answers from the cache right away and refreshes the cache from the network in the background, so updates arrive on the next launch. Old caches are deleted when a new version activates. Only the app's own address maps to the cached app page; other pages (such as README.md) are fetched as themselves. Bump `VERSION` in `sw.js` when the list of files changes. | After one visit, reload: the page is controlled by the service worker. |
+| NP-PWA-04 | Once visited, the app opens and runs fully offline, including the 3D room. | Visit, go offline, reload: everything works. |
+| NP-PWA-05 | iOS: an Apple touch icon, `apple-mobile-web-app-capable`, a translucent status bar, and `viewport-fit=cover`, so "Add to Home Screen" opens edge to edge with no Safari bars. | Add to Home Screen on an iPhone: opens full screen with the icon. |
+| NP-PWA-06 | In a browser tab, the header shows one button next to the mood chip: "⬇️ Install" when the browser offers installing (it opens the browser's install prompt), otherwise "⛶ Full screen" where the browser supports it (toggles full screen; the label becomes "↙️ Exit"). If neither is possible (for example, iPhone Safari), no button shows. | Chrome desktop: Install shows. After installing, or in a browser without install support, Full screen shows and works. |
+| NP-PWA-07 | When running as an installed app, the button is hidden, the page fills the screen (`100dvh`), and the app feels native: no text selection or long-press callouts (except in the name field), no pull-to-refresh or rubber-band scrolling, no double-tap zoom. | Install and launch: no browser UI, nothing selectable by long-press, no bounce. |
+| NP-PWA-08 | Layout fits any screen and respects the notch and home-indicator safe areas on every side. Portrait: the room on top, care below (page scrolls). Landscape at 600 px or wider (tablets, desktops, and phones on their side, including small ones): the app fills exactly one screen with no page scroll; the room fills the left side at full height and the care panel (needs, actions, status, profile) is on the right and scrolls on its own. On short landscape screens (500 px tall or less) the header is compact (no brand line, smaller name and chips) so the room gets the height. | At 1280×800, 1180×820, 844×390, 750×342 and 667×375: room beside the panel, nothing off screen, page doesn't scroll. At 390×844: portrait layout. |
 
 ## 5. Needs
 
@@ -180,7 +210,7 @@ All 9 buttons are disabled while a walk is in progress (NP-ACT-WALK-03). The Cle
 ### Play
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-ACT-PLAY-01 | Throws the ball from the cursor position (or just ahead of the pet) to the far side of the room: 62–92% if the pet is on the left half, 8–38% if on the right. Status: "You threw the ball!" Clicking the ball does the same. | Press Play with the pet at x 50 or more: the ball lands between 8 and 38. |
+| NP-ACT-PLAY-01 | Throws the ball in a high arc with two small bounces, from the cursor's spot on the floor (or just ahead of the pet) to the far side of the room: 62–92% if the pet is on the left half, 8–38% if on the right. Status: "You threw the ball!" Clicking the ball does the same. | Press Play with the pet at x 50 or more: the ball lands between 8 and 38. |
 | NP-ACT-PLAY-02 | The pet runs to the ball, picks it up, brings it back to the cursor (or the middle), drops it and begs. Then: +18 fun, −6 energy, +3 love, +2 bond, and 1 added to "Fetches". | Watch one fetch; check values and Memories. |
 | NP-ACT-PLAY-03 | If asleep with energy < 50, the ball is thrown but the pet stays asleep ("zzz…"). If awake with energy < 12, it says "…too tired to chase it". No fetch credit in either case. | Set those states and press Play. |
 
@@ -223,11 +253,11 @@ See §11.
 | NP-INT-PET-04 | Over-petting: more than 9 pets within 10 s while energy < 45 makes the pet say "okay okay… that's enough pets for now" and walk away. | Set energy 30; pet 10 times quickly. |
 | NP-INT-PET-05 | Petting a sleeping pet: if energy < 60 it stays asleep, mumbles, shows 💤 and gets +2 love (no pet count or bond). If energy ≥ 60 it wakes up: "oh! hi!! I was napping". | Test both energy levels. |
 | NP-INT-PET-06 | Petting does nothing during a walk. | See NP-ACT-WALK-03. |
-| NP-INT-ROOM-01 | Clicking empty room space (not the pet, ball or a mess) calls the pet over: it says something like "coming!", walks there (runs if energy > 50), sits and wags. | Click the floor at the left: the pet goes there. |
+| NP-INT-ROOM-01 | Clicking the floor (not the pet, ball or a mess) calls the pet over: it says something like "coming!", walks to that exact spot, across and in depth (runs if energy > 50), sits and wags. Clicks on the walls or outside the floor do nothing. | Click the floor near the front-left: the pet goes there. |
 | NP-INT-ROOM-02 | If love < 30, there is a 50% chance the pet ignores the call: it turns toward the spot and says "…", "*pretends not to notice*" or "hmph.". | At love 20, click 10 times (spaced out): roughly half are ignored. |
 | NP-INT-ROOM-03 | 5 or more room clicks within 1.5 s startle the pet: it jumps with wide eyes and says "eep!" or similar. | Click the floor 5 times fast. |
 | NP-INT-ROOM-04 | Room clicks do nothing during a walk. While the pet is asleep, a room click doesn't wake it, but shows 💤 over the pet and the status "{name} is asleep.". | Test both. |
-| NP-INT-EYES-01 | While awake, the pet's eyes follow the pointer. | Move the mouse around: the pupils shift toward it. |
+| NP-INT-EYES-01 | While awake, the pet's eyes shift toward the pointer. | Move the mouse around the pet: the eyes move toward it. |
 | NP-INT-EYES-02 | The pet blinks every 2.2–6.4 s when its eyes are in their normal state. | Watch for 15 s. |
 | NP-INT-IDLE-01 | If the owner hasn't moved the pointer for 60 s and the tab is visible, the pet (awake, not busy) walks to the middle and asks something like "hello? …you still there?". Only once per idle period; any pointer movement resets it. | Leave the mouse still for 60 s. |
 | NP-INT-TAB-01 | Coming back to the tab after 20 s or more: an awake pet jumps and says something like "you came back!!"; a sleeping pet says "*ear twitch*". The game saves when the tab is hidden. | Switch tabs for 30 s and return. |
@@ -280,7 +310,7 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | NP-LIGHT-01 | Lights off: the room darkens, the button becomes "💡 Lights on", status "Lights out. Goodnight!". If energy < 85 the pet goes to sleep; otherwise it says "but I'm not sleepy!" (and becomes very likely to nap once energy drops below 92). The setting is saved. | Press at energy 50 and at 90. Reload: still dark. |
 | NP-LIGHT-02 | Lights on: room lightens, button becomes "🌙 Lights off", status "Lights on.". If the pet is asleep with energy ≥ 60 it wakes ("*blinks* is it morning?"); otherwise it stays asleep ("*squints*… zzz"). | Test both energy levels. |
 | NP-LIGHT-03 | If the owner wakes the pet (NP-SLEEP-04) while the lights are off, the lights come back on, and the status adds "{name} is awake, so the lights are back on." after the action's own message. The setting is saved. | Lights off, pet asleep: press Treat. The room lightens, the button reads "🌙 Lights off", and the status mentions the lights. |
-| NP-TIME-01 | There is one definition of time of day, from the owner's local clock: dawn 06:00–07:59, day 08:00–17:59, dusk 18:00–19:59, night 20:00–05:59. The window sky shows it, and at night the room is styled darker. Everything else that depends on night (NP-TIME-02) uses the same hours. | Fake the clock to 07:00, 12:00, 19:00, 21:00, 03:00. |
+| NP-TIME-01 | There is one definition of time of day, from the owner's local clock: dawn 06:00–07:59, day 08:00–17:59, dusk 18:00–19:59, night 20:00–05:59. The window sky and lighting show it (NP-3D-03), and the stage carries it as `data-sky`. Everything else that depends on night (NP-TIME-02) uses the same hours. | Fake the clock to 07:00, 12:00, 19:00, 21:00, 03:00. |
 | NP-TIME-02 | At night the pet is sleepier (nap weight +1.5 when energy < 75) and its window lines are night-themed. On load at night, if energy < 60 and awake, it says "*yawn* it's late…" after 6 s. | Fake the clock to 23:00 with energy 50. |
 
 ## 12. Tricks and training
@@ -344,7 +374,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | NP-A11Y-02 | Status line and mood chip are live regions, so screen readers announce changes. | `#status` has `role="status"`; both have `aria-live="polite"`. |
 | NP-A11Y-03 | Each need bar is a progress bar with a label, min 0, max 100 and the current value. | Inspect the bars. |
 | NP-A11Y-04 | Decorative elements (room furniture, particles, emoji icons inside buttons) are hidden from screen readers. | Accessibility tree shows only meaningful items. |
-| NP-A11Y-05 | With "reduce motion" on, the pet's idle bounce, legs, tail, clouds and ball flight don't animate, and particles fade faster. | Emulate `prefers-reduced-motion: reduce`. |
+| NP-A11Y-05 | With "reduce motion" on, the pet doesn't breathe, bob, wiggle or flop its ears, the tail doesn't wag, jumps are small, the ball flies straight and fast with no bounces, and particles fade faster. Walking still moves the legs so you can see it's moving. | Emulate `prefers-reduced-motion: reduce`. |
 | NP-A11Y-06 | Buttons that can't be used are actually disabled (not just styled). | Clean with no messes, any button during a walk. |
 
 ## 17. Deployment
@@ -360,7 +390,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 ### Automated suite
 `npm test` runs `tests/qa.cjs`: it serves the app, drives it in headless Chromium with Playwright, and prints PASS or FAIL for each requirement ID it covers. It takes under a minute. First-time setup: `npm install && npx playwright install chromium`. It also runs on GitHub for every push and pull request (NP-DEP-03).
 
-It checks: NP-GREET-01/03, NP-UI-03/04, NP-ACT-FEED-01/02, NP-ACT-WATER-01/02, NP-ACT-WALK-03/04/06, NP-ACT-CLEAN-01/02, NP-INT-ROOM-04, NP-INT-NAME-01, NP-LIGHT-03, NP-AWAY-05, NP-MESS-05, NP-TRAIN-05/06/07, NP-PROF-03, NP-SAVE-04, NP-TIME-01, NP-PLAT-03/04. Everything else, including the rest of the smoke test (play, bath, petting, room clicks), is still checked by hand. When you add or change a requirement, add or update its check.
+It checks: NP-PWA-01 to 08, NP-3D-01/05, NP-GREET-01/03, NP-UI-03/04, NP-ACT-FEED-01/02, NP-ACT-WATER-01/02, NP-ACT-PLAY-02, NP-ACT-WALK-03/04/06, NP-ACT-CLEAN-01/02, NP-INT-PET-01, NP-INT-ROOM-01/04, NP-INT-NAME-01, NP-LIGHT-03, NP-AWAY-05, NP-MESS-05, NP-TRAIN-05/06/07, NP-PROF-03, NP-SAVE-04, NP-TIME-01, NP-PLAT-03/04. Everything else, including how the 3D scene looks (NP-3D-02/03/06/07), is checked by hand. Reference screenshots of each scene are in `docs/media/`. When you add or change a requirement, add or update its check.
 
 ### Setting up states
 Most checks need a specific state. Edit the save from the browser console **on a different page of the same site** (for example `/README.md`), then open `/`. Editing on the app page itself doesn't work: the app saves on reload and overwrites your edit.
@@ -396,6 +426,8 @@ Run at desktop (1280×800) and phone (375×740) sizes with the console open. Pas
 Walk every requirement ID in this document and record pass/fail with the date, browser and commit. Requirements marked "statistically" or that depend on random choices pass if the behavior shows up within a reasonable number of tries or with `Math.random` stubbed.
 
 ## 19. Change log
+
+**v1.2**: the room and pet are now 3D, in an isometric cut-away view (§4a, NP-3D-01 to 08), and Net Pet is an installable, full-screen, offline-capable app (§4b, NP-PWA-01 to 08). Updated for it: NP-PLAT-01/02, NP-UI-02/10/11, NP-ACT-PLAY-01, NP-INT-ROOM-01, NP-INT-EYES-01, NP-TIME-01, NP-A11Y-05. Also fixed: "Show off" and the pet's own trick display sometimes failed to pick a trick and froze the pet (NP-TRAIN-07, now tested).
 
 **v1.1**: the gaps found while writing v1 are now requirements, and the app meets them.
 

@@ -40,6 +40,8 @@ function check(id, ok, detail = "") {
     const page = await context.newPage();
     page.on("pageerror", (e) => consoleProblems.push(`pageerror: ${e.message} @ ${(e.stack || "").split("\n").slice(1, 3).join(" ").trim()}`));
     page.on("console", (m) => {
+      // Headless Chromium's software GPU logs performance notes; they aren't from the app.
+      if (/GL Driver Message|GPU stall/.test(m.text())) return;
       if (m.type() === "error" || m.type() === "warning") consoleProblems.push(`${m.type()}: ${m.text()}`);
     });
     return page;
@@ -101,8 +103,12 @@ function check(id, ok, detail = "") {
     await withSave(p, "s.asleep = true; s.lightsOff = true; s.needs.energy = 40; s.food = 3;");
     await btn(p, "feed").click();
     check("NP-ACT-FEED-02 sleeping pet stays quiet at full bowl", !(await p.locator("#bubble.show").count()));
-    await p.locator("#stage").click({ position: { x: 80, y: 340 } });
+    const floorSpot = await p.locator("#stage").boundingBox();
+    await p.mouse.click(floorSpot.x + floorSpot.width * 0.32, floorSpot.y + floorSpot.height * 0.72);
     check("NP-INT-ROOM-04 room click while asleep gives feedback", (await status(p)).includes("is asleep"));
+    await p.evaluate(() => (document.getElementById("status").textContent = ""));
+    await p.mouse.click(floorSpot.x + floorSpot.width * 0.5, floorSpot.y + floorSpot.height * 0.12);
+    check("NP-INT-ROOM-01 clicks on the wall do nothing", (await status(p)) === "");
     await btn(p, "treat").click();
     await p.waitForTimeout(300);
     s = await saved(p);
@@ -204,13 +210,145 @@ function check(id, ok, detail = "") {
     check("NP-TRAIN-05/06 three successes learn Sit", s.learned.includes("sit") && s.stats.lessons === 3, `lessons=${s.stats.lessons}`);
     await p.context().close();
 
+    /* ---------- 3D room ---------- */
+    p = await newPage();
+    await p.goto(`${BASE}/`);
+    await p.waitForTimeout(3500); // let the intro finish
+    const has3d = await p.evaluate(() => !document.getElementById("stage").classList.contains("no-3d") && !!document.getElementById("room3d").getContext("webgl2"));
+    check("NP-3D-01 the room renders in 3D", has3d);
+    const shot = await p.locator("#stage").screenshot();
+    check("NP-3D-01 the room isn't blank", shot.length > 30000, `${shot.length} bytes`);
+    const petsBefore = (await saved(p)).stats.pets;
+    await p.locator("#pet").click();
+    s = await saved(p);
+    check("NP-INT-PET-01 clicking the 3D pet pets it", s.stats.pets === petsBefore + 1);
+    await p.waitForTimeout(2500);
+    const box = await p.locator("#stage").boundingBox();
+    const target = { x: box.x + box.width * 0.32, y: box.y + box.height * 0.72 };
+    await p.mouse.click(target.x, target.y);
+    await p.waitForTimeout(5000);
+    const petBox = await p.locator("#pet").boundingBox();
+    const petFeet = { x: petBox.x + petBox.width / 2, y: petBox.y + petBox.height };
+    const off = Math.hypot(petFeet.x - target.x, petFeet.y - target.y);
+    check("NP-INT-ROOM-01 the pet walks to the clicked floor spot", off < petBox.height, `${Math.round(off)}px away`);
+    const playsBefore = (await saved(p)).stats.plays;
+    await btn(p, "play").click();
+    await p.waitForFunction((n) => {
+      dispatchEvent(new Event("pagehide"));
+      return JSON.parse(localStorage.getItem("netpet:v1")).stats.plays > n;
+    }, playsBefore, { timeout: 15000 }).catch(() => {});
+    s = await saved(p);
+    check("NP-ACT-PLAY-02 the pet fetches the ball", s.stats.plays === playsBefore + 1);
+    await p.context().close();
+
+    /* ---------- no WebGL ---------- */
+    const noGL = await chromium.launch({ args: ["--disable-webgl", "--disable-webgl2"] });
+    const q = await (await noGL.newContext()).newPage();
+    const glErrors = [];
+    q.on("pageerror", (e) => glErrors.push(e.message));
+    q.on("console", (m) => {
+      if (m.type() === "error" || m.type() === "warning") glErrors.push(`${m.type()}: ${m.text()}`);
+    });
+    await q.goto(`${BASE}/`);
+    await q.waitForTimeout(1500);
+    await q.locator("#pet").click();
+    await btn(q, "feed").click();
+    const fallback = await q.evaluate(() => document.getElementById("stage").classList.contains("no-3d"));
+    check("NP-3D-05 without WebGL the page still works", fallback && glErrors.length === 0 && (await q.locator(".no-3d-note").isVisible()), glErrors.join(" | "));
+    const petVisible = await q.locator("#pet").evaluate((el) => getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)");
+    check("NP-3D-05 without WebGL the pet can still be seen", petVisible);
+    await btn(q, "play").click();
+    await q.waitForTimeout(1500);
+    const landed = await q.locator("#ball").evaluate((el) => !el.classList.contains("flying"));
+    check("NP-3D-05 without WebGL a thrown ball lands", landed);
+    await noGL.close();
+
+    /* ---------- installable, full-screen app ---------- */
+    p = await newPage();
+    await p.goto(`${BASE}/`);
+    const man = await p.evaluate(async () => {
+      const link = document.querySelector('link[rel="manifest"]');
+      const m = await (await fetch(link.href)).json();
+      const icons = await Promise.all(
+        m.icons.map(
+          (i) =>
+            new Promise((res) => {
+              const img = new Image();
+              img.onload = () => res({ ...i, w: img.naturalWidth, h: img.naturalHeight });
+              img.onerror = () => res({ ...i, w: 0, h: 0 });
+              img.src = new URL(i.src, link.href).href;
+            }),
+        ),
+      );
+      return { ...m, icons };
+    });
+    const iconOk = (size, purpose) => man.icons.some((i) => i.sizes === `${size}x${size}` && i.purpose === purpose && i.w === size && i.h === size);
+    check(
+      "NP-PWA-01 manifest opens full screen with name, colors and scope",
+      man.name === "Net Pet" && man.display === "fullscreen" && man.display_override?.[0] === "fullscreen" &&
+        man.start_url === "./" && man.scope === "./" && !!man.theme_color && !!man.background_color,
+    );
+    check("NP-PWA-02 icons: 192, 512 and maskable 512, at their real sizes", iconOk(192, "any") && iconOk(512, "any") && iconOk(512, "maskable"));
+    const ios = await p.evaluate(() => ({
+      touch: document.querySelector('link[rel="apple-touch-icon"]')?.href,
+      capable: document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.content,
+      bar: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.content,
+      fit: document.querySelector('meta[name="viewport"]')?.content.includes("viewport-fit=cover"),
+    }));
+    const touchOk = ios.touch && (await p.evaluate(async (u) => (await fetch(u)).ok, ios.touch));
+    check("NP-PWA-05 iOS home-screen icon and full-screen tags", touchOk && ios.capable === "yes" && ios.bar === "black-translucent" && ios.fit);
+
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.reload();
+    await p.waitForTimeout(800);
+    const controlled = await p.evaluate(() => !!navigator.serviceWorker.controller);
+    check("NP-PWA-03 service worker controls the page", controlled);
+    await p.context().setOffline(true);
+    await p.reload();
+    await p.waitForTimeout(1500);
+    const offlineOk = await p.evaluate(() => !!document.querySelector(".need") && !document.getElementById("stage").classList.contains("no-3d"));
+    check("NP-PWA-04 opens and runs offline", offlineOk);
+    await p.context().setOffline(false);
+
+    const appBtn = p.locator("#app-button");
+    check("NP-PWA-06 browser tab offers full screen", (await appBtn.isVisible()) && (await appBtn.innerText()).includes("Full screen"));
+    await p.context().close();
+
+    // Chromium can't emulate an installed app, so answer the display-mode query as an installed app would.
+    p = await newPage({}, `{
+      const real = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (q.includes("display-mode: fullscreen") ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : real(q));
+    }`);
+    await p.goto(`${BASE}/`);
+    await p.waitForTimeout(500);
+    const inst = await p.evaluate(() => ({
+      cls: document.documentElement.classList.contains("installed"),
+      btn: document.getElementById("app-button").hidden,
+    }));
+    check("NP-PWA-07 installed app hides the full-screen button", inst.cls && inst.btn);
+    await p.context().close();
+
+    for (const [w, h, name] of [[1280, 800, "desktop"], [1180, 820, "tablet landscape"], [844, 390, "phone landscape"], [750, 342, "iPhone 13 landscape"], [667, 375, "small phone landscape"]]) {
+      p = await newPage({ viewport: { width: w, height: h } });
+      await p.goto(`${BASE}/`);
+      await p.waitForTimeout(600);
+      const lay = await p.evaluate(() => {
+        const st = document.getElementById("stage").getBoundingClientRect();
+        const nd = document.getElementById("needs").getBoundingClientRect();
+        const page = document.documentElement;
+        return { side: nd.left >= st.right - 1, overflow: page.scrollWidth > innerWidth, fits: st.bottom <= innerHeight + 1, noPageScroll: page.scrollHeight <= innerHeight + 1 };
+      });
+      check(`NP-PWA-08 ${name} ${w}x${h}: one screen, room beside the care panel`, lay.side && lay.fits && lay.noPageScroll && !lay.overflow, JSON.stringify(lay));
+      await p.context().close();
+    }
+
     /* ---------- time of day ---------- */
     for (const [hour, phase, night] of [[7, "dawn", false], [12, "day", false], [19, "dusk", false], [21, "night", true], [3, "night", true]]) {
       p = await newPage();
       await p.clock.setFixedTime(new Date(2026, 0, 15, hour, 0));
       await p.goto(`${BASE}/`);
       await p.waitForTimeout(300);
-      const cls = await p.locator("#window").getAttribute("class");
+      const cls = await p.locator("#stage").getAttribute("data-sky");
       const isNight = await p.evaluate(async () => (await import("/js/brain.js")).isNight());
       check(`NP-TIME-01 ${hour}:00 is ${phase} for sky and sleepiness`, cls.includes(phase) && isNight === night, `${cls}, isNight=${isNight}`);
       await p.context().close();

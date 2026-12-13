@@ -33,14 +33,42 @@ button {
   color: inherit;
 }
 
+html {
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
 .app {
   max-width: 580px;
   margin: 0 auto;
-  padding: max(14px, env(safe-area-inset-top)) 14px
-    max(24px, env(safe-area-inset-bottom));
+  padding: max(14px, env(safe-area-inset-top))
+    max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom))
+    max(14px, env(safe-area-inset-left));
   display: grid;
   gap: 12px;
+  touch-action: manipulation;
 }
+
+/* Installed as an app (full screen or standalone): fill the screen and feel native. */
+.installed body {
+  min-height: 100dvh;
+}
+
+.installed .app {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.installed .pet-name {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 
 /* ---------- header ---------- */
 
@@ -95,6 +123,29 @@ button {
   letter-spacing: 1px;
 }
 
+.top-right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-button {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 3px 0 #f2dfe6;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.app-button[hidden] {
+  display: none;
+}
+
 .mood-chip {
   flex: none;
   padding: 8px 12px;
@@ -106,369 +157,128 @@ button {
   white-space: nowrap;
 }
 
-/* ---------- room ---------- */
+/* ---------- room (3D, drawn on the canvas) ---------- */
 
 .stage {
   position: relative;
-  height: clamp(290px, 46vh, 380px);
+  aspect-ratio: 5 / 4;
+  max-height: 60vh;
+  min-height: 250px;
   border-radius: 28px;
   overflow: hidden;
   background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0.35) 0 18px,
-      transparent 18px 36px
-    ),
-    linear-gradient(#fde6dc, #fbdcd0);
+    radial-gradient(ellipse at 50% 115%, rgba(255, 200, 170, 0.45), transparent 60%),
+    linear-gradient(#fff9f4, #ffeadf);
   box-shadow:
     0 6px 0 #f0d6cc,
     0 18px 40px rgba(170, 110, 120, 0.15);
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
+  transition: background 0.8s;
 }
 
-.floor {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 34%;
-  background: repeating-linear-gradient(
-    90deg,
-    #f3d0b6 0 64px,
-    #ecc5a9 64px 66px
-  );
-  border-top: 6px solid #e6b799;
+.stage.night {
+  background:
+    radial-gradient(ellipse at 50% 115%, rgba(120, 120, 220, 0.35), transparent 60%),
+    linear-gradient(#e9e8fb, #d9d8f4);
 }
 
-.rug {
-  position: absolute;
-  left: 50%;
-  bottom: 5%;
-  width: 44%;
-  height: 15%;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: #ffd5e0;
-  box-shadow:
-    inset 0 0 0 6px #ffe6ee,
-    inset 0 0 0 9px #ffc3d3;
+.stage.dark {
+  background: linear-gradient(#3a3a68, #2a2a52);
 }
 
-.window {
-  position: absolute;
-  left: 42%;
-  top: 9%;
-  width: min(24%, 136px);
-  aspect-ratio: 1.15;
-  transform: translateX(-50%);
-  border: 8px solid #fff;
-  border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 4px 0 #f0d3c8;
-  transition: background 2s;
-}
-
-.window::before,
-.window::after {
-  content: "";
-  position: absolute;
-  background: #fff;
-  z-index: 2;
-}
-
-.window::before {
-  left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 5px;
-  margin-left: -2.5px;
-}
-
-.window::after {
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 5px;
-  margin-top: -2.5px;
-}
-
-.window.day {
-  background: linear-gradient(#9fd7ff, #dff2ff);
-}
-.window.dawn {
-  background: linear-gradient(#ffd0e0, #cfe8ff);
-}
-.window.dusk {
-  background: linear-gradient(#ffad9a, #ffd9a6);
-}
-.window.night {
-  background: linear-gradient(#20244b, #3b4180);
-}
-
-.sun {
-  position: absolute;
-  right: 14%;
-  top: 14%;
-  width: 28%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #ffe066;
-  box-shadow: 0 0 0 6px rgba(255, 224, 102, 0.35);
-}
-
-.night .sun {
-  background: #fff6cf;
-  box-shadow: inset -6px -3px 0 #e6dca8;
-}
-
-.cloud {
-  position: absolute;
-  height: 14%;
-  border-radius: 20px;
-  background: #fff;
-  animation: drift 26s linear infinite;
-}
-
-.cloud.c1 {
-  top: 30%;
-  width: 40%;
-}
-
-.cloud.c2 {
-  top: 62%;
-  width: 30%;
-  animation-delay: -13s;
-}
-
-.night .cloud {
-  opacity: 0.15;
-}
-
-@keyframes drift {
-  from {
-    left: -45%;
-  }
-  to {
-    left: 110%;
-  }
-}
-
-.stars {
+#room3d {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  background-image:
-    radial-gradient(circle at 20% 25%, #fff 0 1.5px, transparent 2px),
-    radial-gradient(circle at 35% 70%, #fff 0 1px, transparent 1.5px),
-    radial-gradient(circle at 70% 80%, #fff 0 1.5px, transparent 2px),
-    radial-gradient(circle at 15% 85%, #fff 0 1px, transparent 1.5px),
-    radial-gradient(circle at 55% 40%, #fff 0 1px, transparent 1.5px);
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
-.night .stars {
-  opacity: 1;
+.no-3d-note {
+  display: none;
 }
 
-.frame {
+.stage.no-3d .no-3d-note {
+  display: block;
   position: absolute;
-  right: 22%;
-  top: 14%;
-  width: 52px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  font-size: 20px;
-  background: #fffaf3;
-  border: 5px solid #c9a7e8;
-  border-radius: 8px;
-  transform: rotate(4deg);
+  inset: auto 16px 16px;
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+  color: var(--soft);
 }
 
-.door {
-  position: absolute;
-  right: 2%;
-  bottom: 32%;
-  width: 12%;
-  max-width: 70px;
-  height: 52%;
-  border-radius: 14px 14px 0 0;
-  background: #e8b48e;
-  box-shadow: inset 0 0 0 5px #dca27a;
-}
+/* Invisible, clickable stand-ins positioned over the 3D pet, ball and messes. */
 
-.door::after {
-  content: "";
-  position: absolute;
-  left: 18%;
-  top: 52%;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #ffd76a;
-}
-
-.bed {
-  position: absolute;
-  left: 13%;
-  bottom: 8%;
-  width: min(25%, 136px);
-  height: 40px;
-  transform: translateX(-50%);
-  border-radius: 40px 40px 18px 18px;
-  background: #b9a7f1;
-  box-shadow: inset 0 -6px 0 #a08ce3;
-}
-
-.bed::before {
-  content: "";
-  position: absolute;
-  left: 12%;
-  right: 12%;
-  top: 8px;
-  height: 18px;
-  border-radius: 20px;
-  background: #e5dcff;
-}
-
-.bowl {
-  position: absolute;
-  bottom: 10%;
-  width: 46px;
-  height: 18px;
-  margin-left: -23px;
-  border-radius: 4px 4px 22px 22px;
-  z-index: 2;
-}
-
-.bowl.food {
-  background: #ff9eb5;
-  box-shadow: inset 0 -4px 0 #f0849e;
-}
-
-.bowl.water {
-  background: #8fc8ff;
-  box-shadow: inset 0 -4px 0 #72b2f0;
-}
-
-.bowl .contents {
-  position: absolute;
-  left: 5px;
-  right: 5px;
-  bottom: 100%;
-  height: calc(var(--fill, 0) * 10px);
-  border-radius: 16px 16px 2px 2px;
-  transition: height 0.4s;
-}
-
-.bowl.food .contents {
-  background:
-    radial-gradient(circle at 30% 40%, #b97a45 0 3px, transparent 3.5px) 0 0 /
-      9px 7px,
-    #d0955d;
-}
-
-.bowl.water .contents {
-  height: calc(var(--fill, 0) * 6px);
-  background: #5fb0ff;
-  border-radius: 4px 4px 0 0;
-}
-
+.pet,
+.ball,
 .mess {
   position: absolute;
-  bottom: 4%;
-  min-width: 44px;
-  min-height: 44px;
-  margin-left: -22px;
+  transform: translate(-50%, -50%);
   border: 0;
+  padding: 0;
   background: none;
-  font-size: 24px;
   cursor: pointer;
-  z-index: 3;
-  animation: plop 0.4s ease-out;
+  -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes plop {
-  from {
-    transform: scale(0);
-  }
+.pet {
+  z-index: 5;
+  border-radius: 30%;
+}
+
+.pet.outside {
+  pointer-events: none;
+}
+
+.pet:focus-visible,
+.ball:focus-visible,
+.mess:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .ball {
-  position: absolute;
-  bottom: 10%;
-  left: 36%;
-  width: 22px;
-  height: 22px;
-  margin-left: -11px;
-  padding: 0;
-  border: 0;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff7a8, #ffd23f 55%, #f4a91d);
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.08);
-  cursor: pointer;
   z-index: 4;
 }
 
-.ball::before {
-  content: "";
-  position: absolute;
-  inset: -12px;
-}
-
-.ball::after {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.8);
-  border-left-color: transparent;
-  border-bottom-color: transparent;
-  transform: rotate(-20deg);
-}
-
-.ball.flying {
-  animation: arc 0.9s cubic-bezier(0.3, 0.7, 0.4, 1);
-}
-
-@keyframes arc {
-  30% {
-    transform: translateY(-120px) rotate(200deg);
-  }
-  60% {
-    transform: translateY(0) rotate(360deg);
-  }
-  76% {
-    transform: translateY(-26px) rotate(420deg);
-  }
-  90% {
-    transform: translateY(0) rotate(460deg);
-  }
-}
-
 .ball.held {
-  bottom: calc(12% + 30px);
-  z-index: 6;
-  transition: none !important;
-}
-
-.dark-overlay {
-  position: absolute;
-  inset: 0;
-  background: #191a3d;
-  opacity: 0;
   pointer-events: none;
-  transition: opacity 0.8s;
-  z-index: 8;
 }
 
-.stage.night .dark-overlay {
-  opacity: 0.12;
+.mess {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  z-index: 3;
 }
 
-.stage.dark .dark-overlay {
-  opacity: 0.55;
+/* Without WebGL: simple flat stand-ins so the pet, ball and messes can still be seen. */
+
+.stage.no-3d .pet {
+  background: var(--pet);
+  border-radius: 30%;
+  box-shadow: inset 0 -6px 0 var(--pet-dark);
+}
+
+.stage.no-3d .pet.outside {
+  visibility: hidden;
+}
+
+.stage.no-3d .ball {
+  width: 22px;
+  height: 22px;
+  background: radial-gradient(circle at 35% 35%, #fff7a8, #ffd23f 55%, #f4a91d);
+}
+
+.stage.no-3d .mess::after {
+  content: "💩";
+  font-size: 24px;
 }
 
 .away-banner {
@@ -489,6 +299,12 @@ button {
   display: none;
 }
 
+@keyframes plop {
+  from {
+    transform: translate(-50%, -50%) scale(0);
+  }
+}
+
 #particles {
   position: absolute;
   inset: 0;
@@ -500,6 +316,7 @@ button {
   position: absolute;
   font-size: 20px;
   opacity: 0;
+  margin: -12px 0 0 -10px;
   animation: float 1.6s ease-out forwards;
 }
 
@@ -518,397 +335,11 @@ button {
   }
 }
 
-/* ---------- the pet ---------- */
-
-.pet {
-  position: absolute;
-  left: 50%;
-  bottom: 11%;
-  width: 100px;
-  height: 100px;
-  margin-left: -50px;
-  cursor: grab;
-  z-index: 5;
-  outline: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.pet:focus-visible .pet-inner {
-  outline: 3px dashed var(--accent);
-  outline-offset: 6px;
-  border-radius: 30px;
-}
-
-.pet-shadow {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  bottom: -5px;
-  height: 12px;
-  border-radius: 50%;
-  background: rgba(120, 70, 70, 0.14);
-}
-
-.pet-flip {
-  position: absolute;
-  inset: 0;
-  transition: transform 0.18s;
-}
-
-.face-left .pet-flip {
-  transform: scaleX(-1);
-}
-
-.pet-inner {
-  position: absolute;
-  inset: 0;
-  transform-origin: 50% 100%;
-  animation: breathe 3.2s ease-in-out infinite;
-}
-
-.body {
-  position: absolute;
-  left: 6px;
-  right: 6px;
-  bottom: 12px;
-  height: 78px;
-  border-radius: 28px;
-  background: var(--pet);
-  box-shadow:
-    inset -7px -9px 0 rgba(0, 0, 0, 0.06),
-    inset 6px 6px 0 rgba(255, 255, 255, 0.4);
-  transition: background 0.4s;
-}
-
-.spot {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  width: 22px;
-  height: 15px;
-  border-radius: 50%;
-  background: var(--pet-dark);
-  opacity: 0.35;
-}
-
-.ear {
-  position: absolute;
-  top: 14px;
-  width: 24px;
-  height: 36px;
-  background: var(--pet-dark);
-  border-radius: 12px 12px 16px 16px;
-  transform-origin: 50% 6%;
-  transition: transform 0.35s;
-}
-
-.ear.left {
-  left: 0;
-  transform: rotate(22deg);
-}
-
-.ear.right {
-  right: 0;
-  transform: rotate(-22deg);
-}
-
-.tone-great .ear.left,
-.act-beg .ear.left,
-.act-jump .ear.left {
-  transform: rotate(8deg) translateY(-3px);
-}
-
-.tone-great .ear.right,
-.act-beg .ear.right,
-.act-jump .ear.right {
-  transform: rotate(-8deg) translateY(-3px);
-}
-
-.tone-bad .ear.left,
-.act-sulk .ear.left {
-  transform: rotate(48deg) translateY(4px);
-}
-
-.tone-bad .ear.right,
-.act-sulk .ear.right {
-  transform: rotate(-48deg) translateY(4px);
-}
-
-.tail {
-  position: absolute;
-  left: -10px;
-  bottom: 44px;
-  width: 26px;
-  height: 12px;
-  border-radius: 10px;
-  background: var(--pet-dark);
-  transform-origin: 100% 50%;
-  animation: wag var(--wag, 0.45s) ease-in-out infinite alternate;
-}
-
-.tone-great {
-  --wag: 0.22s;
-}
-.tone-ok {
-  --wag: 0.9s;
-}
-.wag-fast,
-.act-wiggle {
-  --wag: 0.13s;
-}
-
-@keyframes wag {
-  from {
-    transform: rotate(-8deg);
-  }
-  to {
-    transform: rotate(32deg);
-  }
-}
-
-.tone-bad:not(.wag-fast) .tail,
-.act-sleep .tail,
-.act-sulk .tail {
-  animation: none;
-  transform: rotate(-30deg);
-}
-
-.leg {
-  position: absolute;
-  bottom: 2px;
-  width: 15px;
-  height: 16px;
-  border-radius: 6px 6px 8px 8px;
-  background: var(--pet-dark);
-  transition:
-    height 0.2s,
-    transform 0.2s;
-}
-
-.l1 {
-  left: 14px;
-}
-.l2 {
-  left: 32px;
-}
-.l3 {
-  right: 32px;
-}
-.l4 {
-  right: 14px;
-}
-
-.face {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 18px;
-  height: 52px;
-  transition: transform 0.25s;
-}
-
-.eyes {
-  position: absolute;
-  left: 50%;
-  top: 6px;
-  width: 56px;
-  height: 20px;
-  margin-left: -28px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  transform: translate(var(--lx, 0), var(--ly, 0));
-  transition: transform 0.12s;
-}
-
-.eye {
-  position: relative;
-  width: 14px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--eye);
-  transition:
-    height 0.08s,
-    transform 0.15s;
-}
-
-.eye::after {
-  content: "";
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #fff;
-}
-
-.blink .eye,
-.eyes-closed .eye {
-  height: 3px;
-  border-radius: 3px;
-}
-
-.eyes-closed .eye::after,
-.blink .eye::after,
-.eyes-happy .eye::after {
-  display: none;
-}
-
-.eyes-half .eye {
-  height: 8px;
-  margin-top: 6px;
-  border-radius: 2px 2px 10px 10px;
-}
-
-.eyes-half .eye::after {
-  top: 1px;
-  width: 3px;
-  height: 3px;
-}
-
-.eyes-happy .eye {
-  height: 10px;
-  margin-bottom: 4px;
-  border: 3.5px solid var(--eye);
-  border-bottom: 0;
-  border-radius: 12px 12px 0 0;
-  background: transparent;
-}
-
-.eyes-wide .eye {
-  transform: scale(1.25);
-}
-
-.cheek {
-  position: absolute;
-  top: 26px;
-  width: 15px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ff9fb7;
-  opacity: 0.55;
-}
-
-.cheek.left {
-  left: 8px;
-}
-.cheek.right {
-  right: 8px;
-}
-
-.tone-great .cheek,
-.eyes-happy .cheek {
-  opacity: 0.95;
-}
-
-.snout {
-  position: absolute;
-  left: 50%;
-  top: 22px;
-  width: 34px;
-  height: 22px;
-  margin-left: -17px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-}
-
-.nose {
-  position: absolute;
-  left: 50%;
-  top: 3px;
-  width: 11px;
-  height: 7px;
-  margin-left: -5.5px;
-  border-radius: 5px 5px 8px 8px;
-  background: var(--eye);
-}
-
-.mouth {
-  position: absolute;
-  left: 50%;
-  top: 10px;
-  width: 16px;
-  height: 8px;
-  margin-left: -8px;
-}
-
-.mouth::before,
-.mouth::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 9px;
-  height: 6px;
-  border: 2.5px solid var(--eye);
-  border-top: 0;
-  border-radius: 0 0 8px 8px;
-}
-
-.mouth::before {
-  left: 0;
-}
-.mouth::after {
-  right: 0;
-}
-
-.tone-great .mouth,
-.act-beg .mouth,
-.act-jump .mouth,
-.act-wiggle .mouth {
-  width: 14px;
-  height: 10px;
-  margin-left: -7px;
-  border-radius: 3px 3px 10px 10px;
-  background: #d94f6a;
-}
-
-.tone-great .mouth::before,
-.act-beg .mouth::before,
-.act-jump .mouth::before,
-.act-wiggle .mouth::before {
-  left: 3px;
-  top: 5px;
-  width: 8px;
-  height: 5px;
-  border: 0;
-  border-radius: 5px 5px 4px 4px;
-  background: #ff9cb0;
-}
-
-.tone-great .mouth::after,
-.act-beg .mouth::after,
-.act-jump .mouth::after,
-.act-wiggle .mouth::after,
-.tone-bad .mouth::after,
-.tone-ok .mouth::after {
-  display: none;
-}
-
-.tone-bad .mouth::before {
-  left: 3px;
-  top: 3px;
-  width: 10px;
-  height: 6px;
-  border: 2.5px solid var(--eye);
-  border-bottom: 0;
-  border-radius: 8px 8px 0 0;
-}
-
-.tone-ok .mouth::before {
-  left: 4px;
-  top: 4px;
-  width: 8px;
-  height: 0;
-  border-width: 2.5px 0 0;
-  border-radius: 2px;
-}
-
 /* speech bubble */
 
 .bubble {
   position: absolute;
-  bottom: 108px;
+  bottom: calc(100% + 4px);
   left: 50%;
   width: max-content;
   max-width: 200px;
@@ -977,218 +408,13 @@ button {
   right: 33px;
 }
 
-/* ---------- poses ---------- */
-
-@keyframes breathe {
-  0%,
-  100% {
-    transform: scale(1, 1);
-  }
-  50% {
-    transform: scale(1.015, 0.975);
-  }
-}
-
-.act-sit .leg {
-  height: 9px;
-}
-
-.act-sleep .pet-inner {
-  animation: sleepy 3.6s ease-in-out infinite;
-}
-
-@keyframes sleepy {
-  0%,
-  100% {
-    transform: scale(1.07, 0.78);
-  }
-  50% {
-    transform: scale(1.09, 0.74);
-  }
-}
-
-.act-sleep .leg {
-  height: 4px;
-}
-
-.act-eat .face,
-.act-sniff .face {
-  transform: translateY(9px);
-}
-
-.act-eat .pet-inner {
-  animation: nod 0.35s ease-in-out infinite alternate;
-}
-
-.act-sniff .pet-inner {
-  animation: nod 0.5s ease-in-out infinite alternate;
-}
-
-@keyframes nod {
-  to {
-    transform: rotate(4deg) translateY(2px);
-  }
-}
-
-.act-beg .pet-inner,
-.act-jump .pet-inner,
-.act-highfive .pet-inner {
-  animation: hop 0.55s ease-in-out infinite;
-}
-
-@keyframes hop {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-  12% {
-    transform: translateY(0) scale(1.06, 0.92);
-  }
-  50% {
-    transform: translateY(-14px) scale(0.96, 1.05);
-  }
-}
-
-.act-highfive .l4 {
-  transform: translateY(-34px) rotate(-30deg);
-}
-
-.act-paw .l4 {
-  transform: translateY(-22px) rotate(-25deg);
-}
-
-.act-wiggle .pet-inner {
-  animation: wiggle 0.28s ease-in-out infinite alternate;
-}
-
-.act-shake .pet-inner {
-  animation: wiggle 0.08s linear infinite alternate;
-}
-
-.act-bath .pet-inner {
-  animation: wiggle 0.22s linear infinite alternate;
-}
-
-@keyframes wiggle {
-  from {
-    transform: rotate(-5deg);
-  }
-  to {
-    transform: rotate(5deg);
-  }
-}
-
-.act-spin .pet-inner,
-.act-chase .pet-inner,
-.act-roll .pet-inner,
-.act-dead .pet-inner {
-  transform-origin: 50% 55%;
-}
-
-.act-spin .pet-inner {
-  animation: spin 0.7s ease-in-out 2;
-}
-
-.act-chase .pet-inner {
-  animation: spin 0.55s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.act-roll .pet-inner {
-  animation: roll 1.5s ease-in-out infinite;
-}
-
-@keyframes roll {
-  0% {
-    transform: translateX(-18px) rotate(0);
-  }
-  50% {
-    transform: translateX(18px) rotate(360deg);
-  }
-  100% {
-    transform: translateX(-18px) rotate(720deg);
-  }
-}
-
-.act-dead .pet-inner {
-  animation: none;
-  transform: rotate(180deg) translateY(-12px);
-}
-
-.act-stretch .pet-inner {
-  animation: stretch 1.4s ease-in-out;
-}
-
-@keyframes stretch {
-  40%,
-  70% {
-    transform: scale(1.16, 0.84);
-  }
-}
-
-.act-sulk .pet-inner {
-  animation: none;
-  transform: scale(1.04, 0.9);
-}
-
-.act-sulk .face {
-  transform: translateY(6px);
-}
-
-.act-bark .pet-inner {
-  animation: bark 0.35s ease-out 3;
-}
-
-@keyframes bark {
-  30% {
-    transform: scale(1.08, 0.94) translateY(-4px);
-  }
-}
-
-/* walking overrides any pose */
-.moving .pet-inner {
-  animation: bob 0.3s ease-in-out infinite alternate;
-}
-
-.running .pet-inner {
-  animation-duration: 0.16s;
-}
-
-@keyframes bob {
-  from {
-    transform: translateY(0) rotate(-2deg);
-  }
-  to {
-    transform: translateY(-5px) rotate(2deg);
-  }
-}
-
-.moving .l1,
-.moving .l3 {
-  animation: step 0.3s ease-in-out infinite alternate;
-}
-
-.moving .l2,
-.moving .l4 {
-  animation: step 0.3s ease-in-out infinite alternate-reverse;
-}
-
-.running .leg {
-  animation-duration: 0.16s !important;
-}
-
-@keyframes step {
-  to {
-    transform: translateY(-6px);
-  }
-}
-
 /* ---------- panels ---------- */
+
+.care {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
 
 .card {
   padding: 14px 16px;
@@ -1412,14 +638,65 @@ summary:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pet-inner,
-  .leg,
-  .tail,
-  .cloud,
-  .ball.flying {
-    animation: none !important;
-  }
   .particle {
     animation-duration: 0.9s;
+  }
+}
+
+/* Landscape screens (tablets, desktops, phones on their side): the app fills one screen,
+   with the room on the left at full height and the care panel on the right, scrolling on its own. */
+@media (orientation: landscape) and (min-width: 600px) {
+  .app {
+    max-width: 1440px;
+    height: 100dvh;
+    grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 18px;
+  }
+  .top {
+    grid-column: 1 / -1;
+  }
+  .stage {
+    aspect-ratio: auto;
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+  }
+  .care {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px 4px 8px;
+    margin: -2px -4px 0;
+  }
+}
+
+/* Short landscape screens (phones on their side): a compact header so the room gets the height. */
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 500px) {
+  .app {
+    gap: 8px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .brand {
+    display: none;
+  }
+  .identity {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .pet-name {
+    width: auto;
+    max-width: 180px;
+    font-size: 20px;
+  }
+  .mood-chip,
+  .app-button {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .stage {
+    border-radius: 20px;
   }
 }

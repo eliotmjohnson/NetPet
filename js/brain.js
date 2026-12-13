@@ -1,4 +1,5 @@
 import { mood, TRICKS } from "./needs.js";
+import { messZ } from "./pet-view.js";
 
 const CANCEL = Symbol("cancel");
 const SLEEP_BEHAVIORS = new Set(["sleep", "nap"]);
@@ -76,6 +77,7 @@ export class Brain {
       }
       this.ctx.render();
     }
+    if (view.holding) view.hold(false);
     view.stop();
     view.setEyes(null);
     view.setWagFast(false);
@@ -121,10 +123,10 @@ export class Brain {
         await new Promise((r) => setTimeout(r, ms));
         check();
       },
-      walkTo: async (x, run = false) => {
+      walkTo: async (x, run = false, z) => {
         check();
         view.setPose("idle");
-        view.moveTo(x, run ? 44 : 18);
+        view.moveTo(x, run ? 44 : 18, z);
         while (!view.arrived()) {
           await new Promise((r) => setTimeout(r, 50));
           check();
@@ -134,7 +136,7 @@ export class Brain {
       eyes: (e) => (check(), view.setEyes(e)),
       say: (t, ms) => (check(), view.say(t, ms)),
       burst: (e, n, s) => (check(), view.burst(e, n, s)),
-      face: (x) => (check(), view.faceToward(x)),
+      face: (x, z) => (check(), view.faceToward(x, z)),
       wag: (on) => (check(), view.setWagFast(on)),
       hold: (on) => {
         check();
@@ -167,7 +169,7 @@ export class Brain {
 
 export async function sleepCycle(h, ctx) {
   const s = ctx.state;
-  if (!s.asleep && Math.abs(ctx.view.x - ctx.places.bed) > 2) {
+  if (!s.asleep && !ctx.view.isAt("bed")) {
     h.say(pick(["*yawn*", "sleepy…", "nap time…"]));
     await h.walkTo(ctx.places.bed);
   }
@@ -367,8 +369,8 @@ export const BEHAVIORS = [
     name: "seekAttention",
     weight: (s) => (s.needs.love < 50 ? 1 + (50 - s.needs.love) / 6 : 0),
     run: async (h, ctx) => {
-      await h.walkTo(ctx.cursorX() ?? 50);
-      h.face(ctx.cursorX());
+      await h.walkTo(ctx.cursorX() ?? 50, false, ctx.cursorZ());
+      h.face(ctx.cursorX(), ctx.cursorZ());
       h.pose("beg");
       h.eyes("wide");
       h.say(pick(["pet me?", "*nudges you*", "notice me!", "hi. hi. hi. hi."]));
@@ -380,10 +382,10 @@ export const BEHAVIORS = [
     weight: (s, ctx) =>
       !ctx.view.holding && s.needs.fun < 65 && s.needs.energy > 30 ? 1.8 : 0,
     run: async (h, ctx) => {
-      await h.walkTo(ctx.view.ballX, true);
+      await h.walkTo(ctx.view.ballX, true, ctx.view.ballZ);
       h.hold(true);
       h.say("!");
-      await h.walkTo(ctx.cursorX() ?? 50);
+      await h.walkTo(ctx.cursorX() ?? 50, false, ctx.cursorZ() ?? 2.4);
       h.hold(false);
       h.pose("beg");
       h.wag(true);
@@ -476,7 +478,11 @@ export const BEHAVIORS = [
     name: "sniffMess",
     weight: (s) => s.messes.length * 0.6,
     run: async (h, ctx) => {
-      await h.walkTo(ctx.state.messes[0]?.x ?? 50);
+      const mess = ctx.state.messes[0];
+      if (mess) {
+        await h.walkTo(mess.x, false, messZ(mess.id) + 0.75);
+        h.face(mess.x, messZ(mess.id));
+      }
       h.pose("sniff");
       h.say(
         pick([
@@ -493,7 +499,7 @@ export const BEHAVIORS = [
     weight: () => 1.2,
     run: async (h, ctx) => {
       h.pose("sit");
-      h.face(ctx.cursorX());
+      h.face(ctx.cursorX(), ctx.cursorZ());
       const love = ctx.state.needs.love;
       h.say(
         pick(
