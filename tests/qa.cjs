@@ -69,6 +69,35 @@ function check(id, ok, detail = "") {
     await p.goto(`${BASE}/`);
     await p.waitForTimeout(600);
   }
+  /** Press on the ball, drag it by (dx, dy) px per step, then let go: right away (a flick) or after a pause (a drop). */
+  function dragBall(p, dx, dy, steps, pause) {
+    return p.evaluate(
+      ([dx, dy, steps, pause]) =>
+        new Promise((done) => {
+          const el = document.getElementById("ball");
+          const r = el.getBoundingClientRect();
+          let x = r.left + r.width / 2;
+          let y = r.top + r.height / 2;
+          const send = (type) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 9, isPrimary: true, clientX: x, clientY: y, buttons: type === "pointerup" ? 0 : 1 }));
+          const letGo = () => {
+            send("pointerup");
+            el.click();
+            done();
+          };
+          send("pointerdown");
+          let i = 0;
+          const move = () => {
+            if (i++ >= steps) return pause ? setTimeout(letGo, pause) : letGo();
+            x += dx;
+            y += dy;
+            send("pointermove");
+            setTimeout(move, 16);
+          };
+          move();
+        }),
+      [dx, dy, steps, pause],
+    );
+  }
   async function waitEnabled(p, a, ms = 20000) {
     await p.waitForFunction((a) => !document.querySelector(`[data-action="${a}"]`).disabled, a, { timeout: ms });
   }
@@ -245,6 +274,27 @@ function check(id, ok, detail = "") {
     }, playsBefore, { timeout: 15000 }).catch(() => {});
     s = await saved(p);
     check("NP-ACT-PLAY-02 the pet fetches the ball", s.stats.plays === playsBefore + 1);
+    await p.waitForTimeout(2000);
+    const ballBefore = s.ball;
+    await dragBall(p, -6, 3, 10, 300);
+    await p.waitForTimeout(800);
+    const dropStatus = await status(p);
+    s = await saved(p);
+    const moved = Math.abs(s.ball.x - ballBefore.x) + Math.abs(s.ball.z - ballBefore.z) > 0.5;
+    check("NP-ACT-PLAY-05 a ball dragged and let go slowly is put down there", moved && dropStatus === "You put the ball down." && s.stats.plays === playsBefore + 1, `${JSON.stringify(ballBefore)} → ${JSON.stringify(s.ball)}, "${dropStatus}"`);
+    const putDown = s.ball;
+    await p.reload();
+    await p.waitForTimeout(600);
+    s = await saved(p);
+    check("NP-ACT-PLAY-05 the ball is still there after a reload", s.ball.x === putDown.x && s.ball.z === putDown.z, `${JSON.stringify(putDown)} → ${JSON.stringify(s.ball)}`);
+    await dragBall(p, 40, -24, 6, 0);
+    const flickStatus = await status(p);
+    await p.waitForFunction((n) => {
+      dispatchEvent(new Event("pagehide"));
+      return JSON.parse(localStorage.getItem("netpet:v1")).stats.plays > n;
+    }, playsBefore + 1, { timeout: 15000 }).catch(() => {});
+    s = await saved(p);
+    check("NP-ACT-PLAY-04 a flicked ball is thrown and fetched", flickStatus === "You threw the ball!" && s.stats.plays === playsBefore + 2, `"${flickStatus}", plays +${s.stats.plays - playsBefore}`);
     const said = [];
     await p.exposeFunction("__said", (t) => said.push(t));
     await p.evaluate(() => new MutationObserver(() => window.__said(document.getElementById("bubble").textContent)).observe(document.getElementById("bubble"), { childList: true, characterData: true, subtree: true }));

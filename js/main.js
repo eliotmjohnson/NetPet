@@ -54,6 +54,9 @@ function change(d) {
 
 let resetting = false;
 function persist() {
+  // Keep the ball where it is (or where it's about to stop), across and in depth.
+  const ball = view.ballRest();
+  state.ball = { x: Math.round(ball.pct * 10) / 10, z: Math.round(ball.z * 100) / 100 };
   if (!resetting) save(state);
 }
 
@@ -352,27 +355,8 @@ const actions = {
     if (brain.locked) return;
     const target = view.x < 50 ? rand(62, 92) : rand(8, 38);
     view.throwBall(pointer.x ?? clamp(view.x + 10, 5, 95), target, pointer.z ?? 2.6);
-    state.ball.x = target;
     announce("You threw the ball!");
-    if (state.asleep && state.needs.energy < 50) return view.say("zzz…");
-    if (state.needs.energy < 12) return view.say("…too tired to chase it");
-    brain.run("fetch", async (h) => {
-      h.eyes("wide");
-      h.say("!!!");
-      await h.wait(450);
-      h.eyes(null);
-      await h.walkTo(target, true, view.ballLandingZ);
-      h.hold(true);
-      h.burst("✨", 2);
-      await h.walkTo(pointer.x ?? 50, true, pointer.z ?? 2.4);
-      h.hold(false);
-      h.pose("beg");
-      h.wag(true);
-      state.stats.plays++;
-      h.change({ fun: 18, energy: -6, love: 3, bond: 2 });
-      h.say(pick(["again! again!", "throw it!!", "*drops ball at your feet*"]));
-      await h.wait(1800);
-    });
+    chaseBall();
   },
   walk() {
     if (brain.locked) return;
@@ -563,6 +547,106 @@ function onAccident() {
   });
 }
 
+/* ---------- the ball ---------- */
+
+/** After a throw: the pet chases the ball to where it stops and brings it back (NP-ACT-PLAY-02/03). */
+function chaseBall() {
+  if (brain.locked) return;
+  if (state.asleep && state.needs.energy < 50) return view.say("zzz…");
+  if (state.needs.energy < 12) return view.say("…too tired to chase it");
+  const rest = view.ballRest();
+  brain.run("fetch", async (h) => {
+    h.eyes("wide");
+    h.say("!!!");
+    await h.wait(450);
+    h.eyes(null);
+    await h.walkTo(rest.pct, true, rest.z);
+    // A flicked ball can still be bouncing or rolling: wait for it, then go to where it stopped.
+    while (view.ballMoving) await h.wait(100);
+    if (Math.abs(view.ballX - view.x) > 4 || Math.abs(view.ballZ - view.z) > 0.6) await h.walkTo(view.ballX, true, view.ballZ);
+    h.hold(true);
+    h.burst("✨", 2);
+    await h.walkTo(pointer.x ?? 50, true, pointer.z ?? 2.4);
+    h.hold(false);
+    h.pose("beg");
+    h.wag(true);
+    state.stats.plays++;
+    h.change({ fun: 18, energy: -6, love: 3, bond: 2 });
+    h.say(pick(["again! again!", "throw it!!", "*drops ball at your feet*"]));
+    await h.wait(1800);
+  });
+}
+
+/** While the owner holds the ball up, an awake pet watches it and begs (NP-ACT-PLAY-04). */
+function watchHeldBall() {
+  if (brain.locked || state.asleep || ["eat", "drink", "bath", "train"].includes(brain.current)) return;
+  brain.run("watchBall", async (h) => {
+    h.eyes("wide");
+    h.say(pick(["ooh! ball!", "throw it! throw it!", "*stares at the ball*"]), 1600);
+    h.pose("beg");
+    h.wag(true);
+    while (view.grabbed) {
+      h.face(view.ballX, view.ballZ);
+      await h.wait(120);
+    }
+    h.face(null);
+  });
+}
+
+/**
+ * Pick the ball up by pressing on it and dragging; let go with a flick to throw it, or let go
+ * slowly to put it down right there (NP-ACT-PLAY-04/05). A press without a drag is a click (Play).
+ */
+function setupBallDrag() {
+  const ball = $("ball");
+  let press = null;
+  let dragged = false;
+  ball.addEventListener("pointerdown", (e) => {
+    if (e.button > 0 || view.holding) return;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    dragged = false;
+    try {
+      ball.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic events have no real pointer to capture; the drag still works.
+    }
+  });
+  ball.addEventListener("pointermove", (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    if (!dragged) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+      if (!view.grabBall()) return (press = null);
+      dragged = true;
+      announce("You picked up the ball.");
+      watchHeldBall();
+    }
+    view.dragBall(e.clientX, e.clientY);
+  });
+  const end = (e) => {
+    if (!press || e.pointerId !== press.id) return;
+    press = null;
+    if (!dragged) return;
+    const r = view.releaseBall();
+    if (!r) return;
+    if (r.thrown) {
+      announce("You threw the ball!");
+      chaseBall();
+    } else {
+      announce("You put the ball down.");
+    }
+  };
+  ball.addEventListener("pointerup", end);
+  ball.addEventListener("pointercancel", end);
+  ball.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (dragged) {
+      dragged = false; // the click that ends a drag isn't a Play
+      return;
+    }
+    actions.play();
+  });
+}
+
 /* ---------- autonomous reactions to the user ---------- */
 
 const clickTimes = [];
@@ -650,10 +734,7 @@ function setupPointer() {
       petPet("tap");
     }
   });
-  $("ball").addEventListener("click", (e) => {
-    e.stopPropagation();
-    actions.play();
-  });
+  setupBallDrag();
   $("stage").addEventListener("click", onStageClick);
 }
 
@@ -799,7 +880,7 @@ function boot() {
   });
 
   view.place(state.asleep ? places.bed : 50);
-  view.setBall(state.ball.x);
+  view.setBall(state.ball.x, state.ball.z);
   if (state.asleep) {
     view.setPose("sleep");
     view.setEyes("closed");

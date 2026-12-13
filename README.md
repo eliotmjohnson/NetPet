@@ -13,7 +13,7 @@ Net Pet is an installable app that runs full screen and works offline. In Chrome
 - **Tap or stroke the pet** to pet them. Click anywhere in the room and they'll come over (if they like you enough).
 - **Feed / Water** fill the bowls. Your pet eats and drinks on their own when they're hungry or thirsty, even while the page is closed.
 - **Treat** is a quick snack, but too many in 10 minutes gives them a tummy ache.
-- **Play** throws the ball (you can also click the ball). They chase it and bring it back.
+- **Play** throws the ball (you can also click the ball). They chase it and bring it back. You can also pick the ball up: drag it, then flick to throw it, or let go slowly to put it down where you like. It stays there, even after a reload.
 - **Walk** takes them outside. Skip walks for too long and there will be accidents to **Clean** up.
 - **Bath** keeps them clean (they're not thrilled about it).
 - **Train** teaches tricks. Success depends on your bond and their mood. Learned tricks get shown off on their own.

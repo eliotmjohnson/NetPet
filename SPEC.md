@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.6**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.7**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -110,7 +110,7 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 | NP-3D-01 🤖 | The room is drawn in 3D (WebGL, Three.js) as a cut-away diorama: a wooden plank floor on a visible slab, a back wall and a left wall with striped wallpaper and a rail, and no front or right walls, so the whole room is visible. Objects: window with curtains and a plant on the sill, door with frame and knob, bed with cushion and pillow, standing lamp, round rug, toy basket, picture frame with a bone, food and water bowls. The pet, ball and messes are 3D too. Objects cast soft shadows on the floor. | Load the page: all items are present and shaded, not flat. |
 | NP-3D-02 | The camera is fixed: orthographic, looking down at the room from the front-right (isometric). The whole room always fits the stage at any size. In portrait the stage is 5:4, at most 60% of the window height and at least 250 px tall; in landscape it fills the left side at full height (NP-PWA-08). | At 320, 375 and 580 px wide (portrait) and 1280×800 (landscape), no part of the room is cut off. |
 | NP-3D-03 | Lighting follows the time of day (NP-TIME-01): the window shows a dawn, day, dusk or night sky (with sun, clouds, moon or stars); the room is dimmer and bluer at night; the bedside lamp glows at dusk and night. With the lights off, the room goes dark blue, the lamp is off, and only moonlight from the window remains. | Fake the clock to each phase; toggle the lights. |
-| NP-3D-04 | The pet, ball and each mess have an invisible button that follows them on screen, so clicking or tapping the 3D object, keyboard focus and screen readers all work. The speech bubble and particles (hearts, sparkles, 💤) appear over the object they belong to. | Click the pet, ball and a mess where they're drawn; each reacts. Tab to each: a focus ring shows on the object. |
+| NP-3D-04 | The pet, ball and each mess have an invisible button that follows them on screen, so clicking or tapping the 3D object, dragging the ball (NP-ACT-PLAY-04), keyboard focus and screen readers all work. The speech bubble and particles (hearts, sparkles, 💤) appear over the object they belong to. | Click the pet, ball and a mess where they're drawn; each reacts. Tab to each: a focus ring shows on the object. |
 | NP-3D-05 🤖 | Without WebGL, the page doesn't break: a note says "Your browser can't show the 3D room, but your pet is still here.", every button still works and needs, mood and saving still run. | Launch with WebGL disabled: no errors; Feed and petting work. |
 | NP-3D-06 | The pet moves anywhere on the floor, not only left and right. Landmarks are fixed spots in front of their object. It walks to the clicked floor spot (NP-INT-ROOM-01), fetches the ball wherever it lands, and turns to face where it's going. When idle it turns toward you (the camera) unless it's looking at something (a bowl, the window, the cursor). On a walk it goes out through the door and is hidden while outside; it comes back in through the door. It lies on the bed when it sleeps there. | Watch each case. |
 | NP-3D-07 | The pet is a 3D rounded-cube puppy with floppy ears, four legs, a tail, a face (eyes with highlights, cheeks, snout, nose, mouth) and a side spot. Fur color (NP-PROF-01) recolors the body and legs; ears, tail and spot are a darker shade. Every pose is distinct: idle (breathing), walk and run (leg swing, bob), sit, beg, eat, sniff, sleep (lying down, legs tucked), jump, spin, chase (tail), roll, play dead (on its back), wiggle, shake, stretch, bark, paw, high five, sulk (facing away, ears down), bath (foam bubbles). Eyes show normal, closed, half, happy and wide, and blink. The tail wags faster when excited and slowly when the mood is bad; ears droop when the mood is bad. | Trigger each pose (most through actions and tricks); compare to the list. |
@@ -230,9 +230,12 @@ All 9 buttons are disabled while a walk is in progress (NP-ACT-WALK-03). The Cle
 ### Play
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-ACT-PLAY-01 | Throws the ball in a high arc with two small bounces, from the cursor's spot on the floor (or just ahead of the pet) to the far side of the room: 62–92% if the pet is on the left half, 8–38% if on the right. Status: "You threw the ball!" Clicking the ball does the same. | Press Play with the pet at x 50 or more: the ball lands between 8 and 38. |
-| NP-ACT-PLAY-02 🤖 | The pet runs to where the ball lands, picks it up, brings it back to the cursor's last spot on the floor (or the front middle of the room), drops it and begs. Pointing at the care panel keeps the last floor spot, so pressing Play still counts as "from the cursor". Then: +18 fun, −6 energy, +3 love, +2 bond, and 1 added to "Fetches". | Watch one fetch; check values and Memories. |
+| NP-ACT-PLAY-01 | Throws the ball in a high arc with two small bounces, from the cursor's spot on the floor (or just ahead of the pet) to the far side of the room: 62–92% if the pet is on the left half, 8–38% if on the right. Status: "You threw the ball!" Clicking or tapping the ball without dragging it (or pressing Enter on it) does the same. | Press Play with the pet at x 50 or more: the ball lands between 8 and 38. |
+| NP-ACT-PLAY-02 🤖 | The pet runs to where the ball lands (a flicked ball, NP-ACT-PLAY-04, may still be bouncing or rolling: the pet waits for it to stop and goes to where it stopped), picks it up, brings it back to the cursor's last spot on the floor (or the front middle of the room), drops it and begs. Pointing at the care panel keeps the last floor spot, so pressing Play still counts as "from the cursor". Then: +18 fun, −6 energy, +3 love, +2 bond, and 1 added to "Fetches". | Watch one fetch; check values and Memories. |
 | NP-ACT-PLAY-03 | If asleep with energy < 50, the ball is thrown but the pet stays asleep ("zzz…"). If awake with energy < 12, it says "…too tired to chase it". No fetch credit in either case. | Set those states and press Play. |
+| NP-ACT-PLAY-04 🤖 | The ball can be picked up: press on it and drag (8 px or more), and it floats under the pointer a little above the floor, kept inside the room. Status: "You picked up the ball.". Letting go while still moving quickly (faster than 4 world units a second, measured over the last 0.15 s) throws it in the direction of the flick: the faster the flick, the farther and higher it goes (capped). It falls under gravity, bounces off the floor and off the room's edges, rolls to a stop, and the pet chases it as in NP-ACT-PLAY-02/03. Status: "You threw the ball!". Not while the pet has the ball in its mouth. | Drag the ball and flick it toward the back of the room: it flies that way, bounces, rolls, and the pet fetches it ("Fetches" +1). |
+| NP-ACT-PLAY-05 🤖 | Letting go slowly, or after holding still, puts the ball down: it drops straight down where it is, with a little bounce, and stays there. The pet doesn't chase it. Status: "You put the ball down.". Where the ball is, across and in depth, is saved, so it is in the same spot after a reload. | Drag the ball, stop, let go: it lands under the pointer and the pet stays put. Reload: the ball is in the same spot. |
+| NP-ACT-PLAY-06 | While you hold the ball, an awake pet that isn't eating, drinking, bathing or training stops what it's doing, sits up and begs, wags, says something like "ooh! ball!" and keeps turning to face the ball. A sleeping pet stays asleep. The pet doesn't fetch the ball on its own (bringBall) while you hold it. | Pick up the ball and move it around the pet. |
 
 ### Walk
 | ID | Requirement | Acceptance |
@@ -303,7 +306,7 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | begWater | bowl empty and water < 40 | Begs at the empty water bowl |
 | potty | potty < 30 | Begs at the door to go out |
 | seekAttention | love < 50 | Comes to the cursor and asks for pets |
-| bringBall | not holding the ball, fun < 65, energy > 30 (1.8) | Fetches the ball and drops it at the cursor |
+| bringBall | not holding the ball, you aren't holding it either, fun < 65, energy > 30 (1.8) | Fetches the ball and drops it at the cursor |
 | window | always (1.2) | Looks out the window (night lines at night, §13) and sometimes barks |
 | stretch | always (1.5 if energy < 50, else 0.7) | Stretches |
 | showTrick | knows a trick and mood tone is great or good (0.8) | Performs a learned trick on its own |
@@ -363,7 +366,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-SAVE-01 | Everything about the pet is saved under `netpet:v1`: name, color, birth time, needs, bond, stats, trick progress, learned tricks, asleep, lights, bowl portions, messes, recent treat times, tummy-ache end time, where the ball was last thrown, and the last-seen time. | Inspect the saved JSON after playing. |
+| NP-SAVE-01 | Everything about the pet is saved under `netpet:v1`: name, color, birth time, needs, bond, stats, trick progress, learned tricks, asleep, lights, bowl portions, messes, recent treat times, tummy-ache end time, where the ball is (across and in depth; while it is moving, where it will stop), and the last-seen time. | Inspect the saved JSON after playing. |
 | NP-SAVE-02 | The game saves every 5 s, on every button press, when the tab is hidden, and when the page is closed or reloaded. | Change a need, close within 5 s, reopen: the change is kept. |
 | NP-SAVE-03 | A missing save starts a new pet named "Pixel" (peach) with the starting values in §7, empty bowls, no messes and bond 0. | Clear storage and load. |
 | NP-SAVE-04 🤖 | A save that can't be read (bad JSON) is treated as missing: a fresh pet loads with no errors. Missing fields in an older save are filled with defaults. | Set the save to `{bad json`; load. Delete `stats` from a save; load: stats are 0. |
@@ -395,7 +398,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | NP-A11Y-02 | Status line and mood chip are live regions, so screen readers announce changes. | `#status` has `role="status"`; both have `aria-live="polite"`. |
 | NP-A11Y-03 | Each need bar is a progress bar with a label, min 0, max 100 and the current value. | Inspect the bars. |
 | NP-A11Y-04 | Decorative elements (room furniture, particles, emoji icons inside buttons) are hidden from screen readers. | Accessibility tree shows only meaningful items. |
-| NP-A11Y-05 | With "reduce motion" on, the pet doesn't breathe, bob, wiggle or flop its ears, the tail doesn't wag, jumps are small, the ball flies straight and fast with no bounces, and particles fade faster. Walking still moves the legs so you can see it's moving. | Emulate `prefers-reduced-motion: reduce`. |
+| NP-A11Y-05 | With "reduce motion" on, the pet doesn't breathe, bob, wiggle or flop its ears, the tail doesn't wag, jumps are small, a thrown, flicked or dropped ball flies straight and fast with no bounces or rolling, a held ball doesn't bob, and particles fade faster. Walking still moves the legs so you can see it's moving. | Emulate `prefers-reduced-motion: reduce`. |
 | NP-A11Y-06 | Buttons that can't be used are actually disabled (not just styled). | Clean with no messes, any button during a walk. |
 
 ## 19. Deployment
@@ -448,7 +451,7 @@ To fake the time of day, use the browser's sensor or clock override (Chrome DevT
 Run `npm test` first. Then, by hand, at desktop (1280×800), phone portrait (390×844) and phone landscape (844×390) with the console open. Pass = all steps behave as stated and the console has no errors or warnings.
 
 1. Clear storage and load: first-visit greeting (NP-GREET-01), layout complete (NP-UI-01 to 07).
-2. Press each of Feed, Water, Treat, Play: NP-ACT-FEED-01/03, WATER-01, TREAT-01, PLAY-01/02.
+2. Press each of Feed, Water, Treat, Play: NP-ACT-FEED-01/03, WATER-01, TREAT-01, PLAY-01/02. Pick up the ball and put it down, then flick it (with a finger on the phone sizes): NP-ACT-PLAY-04 to 06.
 3. Walk: buttons lock for the walk and unlock after (NP-ACT-WALK-02 to 04).
 4. Bath, then Train 3 times: NP-ACT-BATH-02, NP-TRAIN-02.
 5. Lights off, then on: NP-LIGHT-01/02.
@@ -483,6 +486,10 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.7**: pick up and throw the ball.
+- Added: press on the ball and drag to pick it up; flick to throw it, with real bounces and rolling; let go slowly to put it down where it is (NP-ACT-PLAY-04/05). The pet watches and begs while you hold it (NP-ACT-PLAY-06), and waits for a flicked ball to stop before grabbing it (NP-ACT-PLAY-02).
+- Fixed: only how far across the room the ball was got saved, not its depth, so after a reload it jumped to a different spot. Now both are saved (NP-SAVE-01, NP-ACT-PLAY-05).
 
 **v1.6**: docs are part of every change. Added the rule to "How to use this spec" and a full checklist to `CLAUDE.md`, plus NP-QA-02, which fails the suite if the README, the code map or the offline cache list falls behind the files. Fixed a stale README line that still said the pet reacts to resizing (removed in v1.4).
 

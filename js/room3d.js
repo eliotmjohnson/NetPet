@@ -536,6 +536,16 @@ export class Room3D {
     return { x: hit.x, z: hit.z };
   }
 
+  /** The point at height y under a screen position (not limited to the floor), or null. */
+  planeAt(clientX, clientY, y) {
+    const r = this.canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+    return this.raycaster.ray.intersectPlane(plane, hit) ? { x: hit.x, z: hit.z } : null;
+  }
+
   render() {
     this.renderer.render(this.scene, this.camera);
   }

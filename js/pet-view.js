@@ -6,6 +6,44 @@ export const PLACES = { bed: 13, window: 42, food: 66, water: 78, door: 93 };
 const OUTSIDE = 110; // any target at or past this % means "out the door"
 
 const UNIT = 0.11; // world units per % of speed
+const BALL_R = 0.16; // the ball's radius, and its height when resting on the floor
+const HAND_Y = 0.9; // how high a picked-up ball floats over the floor
+const FLICK = 4; // world units per second: a release faster than this throws, slower just drops
+const GRAVITY = 18;
+const SIM_DT = 1 / 120;
+/** Where the ball may go: the floor, kept off the walls and the open edges. */
+const BALL_BOUNDS = { minX: pctToX(4), maxX: pctToX(96), minZ: -2.6, maxZ: 3.4 };
+
+/** One fixed step of a thrown ball: gravity, bounces off the floor and the room's edges, rolling friction. */
+function stepBall(b, dt) {
+  b.vy -= GRAVITY * dt;
+  b.p.x += b.vx * dt;
+  b.p.y += b.vy * dt;
+  b.p.z += b.vz * dt;
+  b.t += dt;
+  if (b.p.y <= BALL_R) {
+    b.p.y = BALL_R;
+    b.vy = b.vy < -1.2 ? -b.vy * 0.5 : 0;
+    if (b.vy === 0) {
+      const k = Math.exp(-1.8 * dt);
+      b.vx *= k;
+      b.vz *= k;
+    }
+  }
+  const { minX, maxX, minZ, maxZ } = BALL_BOUNDS;
+  if (b.p.x < minX || b.p.x > maxX) {
+    b.p.x = clamp(b.p.x, minX, maxX);
+    b.vx *= -0.6;
+  }
+  if (b.p.z < minZ || b.p.z > maxZ) {
+    b.p.z = clamp(b.p.z, minZ, maxZ);
+    b.vz *= -0.6;
+  }
+  if ((b.p.y === BALL_R && b.vy === 0 && Math.hypot(b.vx, b.vz) < 0.15) || b.t > 8) {
+    b.p.y = BALL_R;
+    b.done = true;
+  }
+}
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 const lerpAngle = (a, b, t) => {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -57,6 +95,9 @@ export class PetView {
     this.holding = false;
     this.ball = new THREE.Vector3(1.2, 0.16, 1.6);
     this.flight = null;
+    this.sim = null; // a ball thrown with a flick, moved by stepBall
+    this.grabbed = false; // the owner is holding the ball
+    this.drag = [];
     this.messes = new Map();
     this.lookX = 0;
     this.lookY = 0;
@@ -242,9 +283,19 @@ export class PetView {
     return this.ball.z;
   }
 
-  /** Where the ball is going to end up: its landing spot while in the air. */
-  get ballLandingZ() {
-    return this.flight ? this.flight.to.z : this.ball.z;
+  get z() {
+    return this.pos.z;
+  }
+
+  /** True while the ball is in the air or rolling. */
+  get ballMoving() {
+    return !!(this.sim || this.flight);
+  }
+
+  /** Where the ball is going to end up, as { pct, z }: its resting spot while in the air. */
+  ballRest() {
+    const p = this.sim ? this.sim.rest : this.flight ? this.flight.to : this.ball;
+    return { pct: xToPct(p.x), z: p.z };
   }
 
   spotFor(pct, z) {
@@ -398,6 +449,81 @@ export class PetView {
   setBall(pct, z = this.ball.z) {
     this.ball.set(pctToX(clamp(pct, 4, 96)), 0.16, clamp(z, -2.6, 3.4));
     this.flight = null;
+    this.sim = null;
+  }
+
+  /** The owner picks the ball up. Not while the pet has it in its mouth. */
+  grabBall() {
+    if (this.holding) return false;
+    this.flight = null;
+    this.sim = null;
+    this.grabbed = true;
+    this.drag = [];
+    this.ballEl.classList.remove("flying");
+    this.ballEl.classList.add("grabbed");
+    return true;
+  }
+
+  /** Move the held ball under the pointer, a little above the floor. */
+  dragBall(clientX, clientY) {
+    if (!this.grabbed) return;
+    const p = this.handAt(clientX, clientY);
+    this.ball.set(clamp(p.x, BALL_BOUNDS.minX, BALL_BOUNDS.maxX), HAND_Y, clamp(p.z, BALL_BOUNDS.minZ, BALL_BOUNDS.maxZ));
+    const t = performance.now() / 1000;
+    this.drag.push({ t, x: this.ball.x, z: this.ball.z });
+    while (this.drag.length > 2 && t - this.drag[0].t > 0.15) this.drag.shift();
+  }
+
+  /**
+   * Let go of the ball. A quick flick throws it in the direction and at the speed of the flick;
+   * a slow release just drops it where it is. Returns { thrown, pct, z } with where it will stop.
+   */
+  releaseBall() {
+    if (!this.grabbed) return null;
+    this.grabbed = false;
+    this.ballEl.classList.remove("grabbed");
+    const now = performance.now() / 1000;
+    const d = this.drag;
+    let vx = 0;
+    let vz = 0;
+    // Only the last moment counts: moving, stopping, then letting go is a drop, not a throw.
+    if (d.length >= 2 && now - d[d.length - 1].t < 0.1) {
+      const a = d[0];
+      const b = d[d.length - 1];
+      const dt = Math.max(0.016, b.t - a.t);
+      vx = (b.x - a.x) / dt;
+      vz = (b.z - a.z) / dt;
+    }
+    this.drag = [];
+    let speed = Math.hypot(vx, vz);
+    const thrown = speed > FLICK;
+    if (!thrown) vx = vz = speed = 0;
+    else if (speed > 16) {
+      vx *= 16 / speed;
+      vz *= 16 / speed;
+      speed = 16;
+    }
+    const start = () => ({ p: this.ball.clone(), vx, vz, vy: thrown ? Math.min(7, 1.5 + speed * 0.35) : 0, t: 0, done: false });
+    const probe = start();
+    while (!probe.done) stepBall(probe, SIM_DT);
+    const rest = probe.p;
+    if (reduceMotion()) {
+      // Straight and quick, no bounces (NP-A11Y-05).
+      this.flight = { from: this.ball.clone(), to: rest, t: 0, dur: thrown ? 0.35 : 0.2 };
+    } else {
+      this.sim = { ...start(), rest, acc: 0 };
+    }
+    this.ballEl.classList.add("flying");
+    return { thrown, pct: xToPct(rest.x), z: rest.z };
+  }
+
+  /** The point at the held ball's height under a screen position. */
+  handAt(clientX, clientY) {
+    if (this.room) return this.room.planeAt(clientX, clientY, HAND_Y) || this.ball;
+    const r = this.stage.getBoundingClientRect();
+    const x = pctToX(((clientX - r.left) / r.width) * 100);
+    const z = ((clientY - r.top + HAND_Y * 40) / r.height - 0.55) / 0.06;
+    return { x, z };
   }
 
   /** Throw from a spot (% across, depth) to a spot on the far side. */
@@ -412,9 +538,11 @@ export class PetView {
 
   hold(on) {
     if (this.holding === on) return;
+    if (on && this.grabbed) return; // the owner has it
     this.holding = on;
-    if (on && this.flight) {
+    if (on && (this.flight || this.sim)) {
       this.flight = null;
+      this.sim = null;
       this.ballEl.classList.remove("flying");
     }
     this.ballEl.classList.toggle("held", on);
@@ -728,6 +856,26 @@ export class PetView {
       const fx = Math.sin(this.yaw);
       const fz = Math.cos(this.yaw);
       b.set(this.pos.x + fx * 0.55, 0.52 + this.lift, this.pos.z + fz * 0.55);
+    } else if (this.grabbed) {
+      // Bob gently in the owner's hand; dragBall sets where.
+      b.y = HAND_Y + (calm ? 0 : Math.sin(this.t * 5) * 0.04);
+    } else if (this.sim) {
+      const sim = this.sim;
+      sim.acc += dt;
+      while (sim.acc >= SIM_DT && !sim.done) {
+        stepBall(sim, SIM_DT);
+        sim.acc -= SIM_DT;
+      }
+      b.copy(sim.p);
+      if (this.ballMesh) {
+        this.ballMesh.rotation.x += sim.vz * dt * 4;
+        this.ballMesh.rotation.z -= sim.vx * dt * 4;
+      }
+      if (sim.done) {
+        b.copy(sim.rest);
+        this.sim = null;
+        this.ballEl.classList.remove("flying");
+      }
     } else if (this.flight) {
       const f = this.flight;
       f.t += dt;

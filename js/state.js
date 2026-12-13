@@ -53,7 +53,7 @@ export function newPet() {
     messes: [],
     treatTimes: [],
     tummyUntil: 0,
-    ball: { x: 36 },
+    ball: { x: 36, z: 1.6 },
   };
 }
 

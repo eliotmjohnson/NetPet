@@ -141,7 +141,6 @@ export class Brain {
       hold: (on) => {
         check();
         view.hold(on);
-        this.ctx.state.ball.x = view.ballX;
       },
       change: (d) => (check(), this.ctx.change(d)),
     };
@@ -380,7 +379,7 @@ export const BEHAVIORS = [
   {
     name: "bringBall",
     weight: (s, ctx) =>
-      !ctx.view.holding && s.needs.fun < 65 && s.needs.energy > 30 ? 1.8 : 0,
+      !ctx.view.holding && !ctx.view.grabbed && s.needs.fun < 65 && s.needs.energy > 30 ? 1.8 : 0,
     run: async (h, ctx) => {
       await h.walkTo(ctx.view.ballX, true, ctx.view.ballZ);
       h.hold(true);

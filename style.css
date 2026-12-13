@@ -253,6 +253,14 @@ body {
   height: 44px;
   border-radius: 50%;
   z-index: 4;
+  /* Dragging the ball picks it up instead of scrolling the page. */
+  touch-action: none;
+  cursor: grab;
+}
+
+.ball.grabbed {
+  cursor: grabbing;
+  z-index: 6;
 }
 
 .ball.held {
