@@ -365,6 +365,22 @@ function check(id, ok, detail = "") {
     }
 
     check("NP-PLAT-03 no console errors or warnings", consoleProblems.length === 0, consoleProblems.join(" | "));
+
+    /* ---------- the spec's 🤖 markers match what this suite checks ---------- */
+    const tested = new Set();
+    for (const r of results) {
+      const m = r.id.match(/^(NP-[A-Z0-9]+(?:-[A-Z]+)?-)(\d+)((?:\/\d+)*)/);
+      if (!m) continue;
+      tested.add(m[1] + m[2]);
+      for (const n of m[3].split("/").filter(Boolean)) tested.add(m[1] + n);
+    }
+    tested.add("NP-QA-01");
+    const spec = fs.readFileSync(path.join(ROOT, "SPEC.md"), "utf8");
+    const marked = new Set([...spec.matchAll(/^\| (NP-[A-Z0-9-]+) 🤖 \|/gm)].map((m) => m[1]));
+    const unmarked = [...tested].filter((id) => !marked.has(id));
+    const untested = [...marked].filter((id) => !tested.has(id));
+    check("NP-QA-01 spec markers match the suite", !unmarked.length && !untested.length,
+      [unmarked.length && `tested but not marked: ${unmarked}`, untested.length && `marked but not tested: ${untested}`].filter(Boolean).join("; "));
   } finally {
     await browser.close();
     server.close();
