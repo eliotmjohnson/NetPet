@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.4**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.5**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -125,10 +125,12 @@ Net Pet is a Progressive Web App: it can be installed to the home screen or desk
 | NP-PWA-02 🤖 | Icons are the pet's face on a soft pink background: 192 px and 512 px (purpose "any") and a 512 px maskable icon with the face inside the safe zone. A 32 px favicon and a 180 px Apple touch icon are provided too. | Each file exists at its declared size; the maskable icon looks right in a circle mask (maskable.app or DevTools). |
 | NP-PWA-03 🤖 | A service worker (`sw.js`) caches every file the app needs (page, styles, scripts, Three.js, icons) on first visit. It answers from the cache right away and refreshes the cache from the network in the background, so updates arrive on the next launch. Old caches are deleted when a new version activates. Only the app's own address maps to the cached app page; other pages (such as README.md) are fetched as themselves. | After one visit, reload: the page is controlled by the service worker. |
 | NP-PWA-04 🤖 | Once visited, the app opens and runs fully offline, including the 3D room. | Visit, go offline, reload: everything works. |
-| NP-PWA-05 🤖 | iOS: an Apple touch icon, `apple-mobile-web-app-capable`, a translucent status bar, and `viewport-fit=cover`, so "Add to Home Screen" opens edge to edge with no Safari bars. | Add to Home Screen on an iPhone: opens full screen with the icon. |
-| NP-PWA-06 🤖 | In a browser tab, the header shows one button next to the mood chip: "⬇️ Install" when the browser offers installing (it opens the browser's install prompt), otherwise "⛶ Full screen" where the browser supports it (toggles full screen; the label becomes "↙️ Exit"). If neither is possible (for example, iPhone Safari), no button shows. | Chrome desktop: Install shows. After installing, or in a browser without install support, Full screen shows and works. |
-| NP-PWA-07 🤖 | When running as an installed app, the button is hidden, the page fills the screen (`100dvh`), and the app feels native: no text selection or long-press callouts (except in the name field), no pull-to-refresh or rubber-band scrolling, no double-tap zoom. | Install and launch: no browser UI, nothing selectable by long-press, no bounce. |
+| NP-PWA-05 🤖 | iOS: an Apple touch icon, `apple-mobile-web-app-capable`, the "default" status bar style (dark clock and battery on the app's cream color, so they stay readable), and `viewport-fit=cover`, so "Add to Home Screen" opens as an app with no Safari bars, edge to edge in landscape. | Add to Home Screen on an iPhone: opens with the icon and no Safari bars; the clock and battery are readable. |
+| NP-PWA-06 🤖 | In a browser tab, the header shows one button next to the mood chip: "⬇️ Install" when the browser offers installing (it opens the browser's install prompt), otherwise "⛶ Full screen" where the browser supports it (toggles full screen; the label becomes "↙️ Exit"). On iPhone and iPad, where no browser offers either, the button is "📲 Install" and opens the help in NP-PWA-09. Otherwise no button shows. | Chrome desktop: Install shows. After installing, or in a browser without install support, Full screen shows and works. |
+| NP-PWA-07 🤖 | When running as an installed app, the button is hidden and the page fills the screen (`100dvh`). Installed or in a tab, the app feels native: no text selection or long-press callouts (except in the name field), no browser menu on a long press in the room, no pull-to-refresh or rubber-band scrolling, no double-tap zoom. | Install and launch: no browser UI, nothing selectable by long-press, no bounce. |
 | NP-PWA-08 🤖 | Layout fits any screen and respects the notch and home-indicator safe areas on every side. Portrait: the room on top, care below (page scrolls). Landscape at 600 px or wider (tablets, desktops, and phones on their side, including small ones): the app fills exactly one screen with no page scroll; the room fills the left side at full height and the care panel (needs, actions, status, profile) is on the right and scrolls on its own. On short landscape screens (500 px tall or less) the header is compact (no brand line, smaller name and chips) so the room gets the height. | At 1280×800, 1180×820, 844×390, 750×342 and 667×375: room beside the panel, nothing off screen, page doesn't scroll. At 390×844: portrait layout. |
+| NP-PWA-09 🤖 | iPhone and iPad (any browser, not installed): "📲 Install" opens a sheet, "Add Net Pet to your Home Screen", with the steps (Share, or the ••• menu, then Add to Home Screen, then Add) and why it's worth it: full screen, offline, and the pet's save is kept. "Got it" closes it. | On an iPhone in Safari, tap Install: the sheet shows the steps; Got it closes it. Follow them: Net Pet is on the Home Screen. |
+| NP-PWA-10 🤖 | Touch-friendly: stroking the pet with a finger pets it (NP-INT-PET-01) instead of scrolling the page; every button and the profile toggle is at least 44 × 44 px; the name field's keyboard capitalizes words and shows "Done", which finishes renaming and closes the keyboard. The app asks the browser to keep its save even when storage runs low. | On a phone: stroke the pet up and down (it's petted, the page doesn't move); rename the pet and tap Done. |
 
 ## 7. Needs
 
@@ -455,7 +457,7 @@ Run `npm test` first. Then, by hand, at desktop (1280×800), phone portrait (390
 10. Set the save to bad JSON and load: fresh pet, no errors (NP-SAVE-04).
 11. No horizontal scrolling (NP-PLAT-04); in landscape the page doesn't scroll and the care panel scrolls on its own (NP-PWA-08).
 12. Look at the room: everything in NP-3D-01 is there, shaded, with soft shadows; the pet faces you when idle and walks around the floor (NP-3D-06).
-13. Install (Chrome or Edge) or Add to Home Screen (iPhone): opens full screen with the pet icon (NP-PWA-05/07). Turn on airplane mode and reopen: it still works (NP-PWA-04).
+13. Install (Chrome or Edge) or Add to Home Screen (iPhone, using the steps behind 📲 Install, NP-PWA-09): opens full screen with the pet icon (NP-PWA-05/07). Turn on airplane mode and reopen: it still works (NP-PWA-04).
 14. Compare with the reference screenshots in `docs/media/` for anything that looks off.
 
 ### Full regression (before each release)
@@ -479,6 +481,12 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.5**: mobile and iOS.
+- Added: iPhone and iPad users get an "📲 Install" button with Add to Home Screen steps (NP-PWA-09, NP-PWA-06). Installing matters most on iOS: it removes Safari's bars, and iOS doesn't clear a Home Screen app's data after a week unused.
+- Fixed: stroking the pet with a finger did nothing on phones; the page took the gesture as a scroll. Now it pets the pet (NP-PWA-10).
+- Changed: the iOS status bar uses the "default" style, because the clock and battery were white on the cream header and hard to read (NP-PWA-05).
+- Added: touch targets of at least 44 px (the profile toggle was 28 px), a "Done" key and word capitals on the name keyboard, no long-press menus or text selection in a browser tab either (NP-PWA-07), and a request to keep the save when storage is low (NP-PWA-10).
 
 **v1.4**: checked every requirement for things the product shouldn't do, and fixed the app to match.
 - Removed: the pet no longer says "whoa! the room moved!" on resize (NP-INT-RESIZE-01). On phones it fired on every rotation and address-bar change.

@@ -20,7 +20,7 @@
     <meta name="apple-mobile-web-app-title" content="Net Pet" />
     <meta
       name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
+      content="default"
     />
     <link rel="stylesheet" href="style.css" />
     <script type="module" src="js/main.js"></script>
@@ -37,6 +37,9 @@
             aria-label="Your pet's name (click to rename)"
             spellcheck="false"
             autocomplete="off"
+            autocapitalize="words"
+            autocorrect="off"
+            enterkeyhint="done"
           />
           <p class="meta"><span id="age"></span> · <span id="bond"></span></p>
         </div>
@@ -125,5 +128,15 @@
         </footer>
       </div>
     </main>
+    <dialog id="ios-install" class="sheet" aria-labelledby="ios-install-title">
+      <h2 id="ios-install-title">Add Net Pet to your Home Screen</h2>
+      <ol>
+        <li>Tap the <strong>Share</strong> button <span aria-hidden="true">(a square with an arrow ⬆️)</span>. On some iPhones it's in the <strong>•••</strong> menu.</li>
+        <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+        <li>Tap <strong>Add</strong>.</li>
+      </ol>
+      <p>Then open Net Pet from your Home Screen: it runs full screen, works offline, and keeps your pet's save safe.</p>
+      <form method="dialog"><button class="sheet-close">Got it</button></form>
+    </dialog>
   </body>
 </html>

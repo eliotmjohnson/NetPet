@@ -3,7 +3,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const { chromium } = require("playwright");
+const { chromium, devices } = require("playwright");
 
 const ROOT = path.resolve(__dirname, "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".md": "text/plain" };
@@ -308,7 +308,7 @@ function check(id, ok, detail = "") {
       fit: document.querySelector('meta[name="viewport"]')?.content.includes("viewport-fit=cover"),
     }));
     const touchOk = ios.touch && (await p.evaluate(async (u) => (await fetch(u)).ok, ios.touch));
-    check("NP-PWA-05 iOS home-screen icon and full-screen tags", touchOk && ios.capable === "yes" && ios.bar === "black-translucent" && ios.fit);
+    check("NP-PWA-05 iOS home-screen icon and full-screen tags", touchOk && ios.capable === "yes" && ios.bar === "default" && ios.fit);
 
     await p.evaluate(() => navigator.serviceWorker.ready);
     await p.reload();
@@ -338,6 +338,49 @@ function check(id, ok, detail = "") {
       btn: document.getElementById("app-button").hidden,
     }));
     check("NP-PWA-07 installed app hides the full-screen button", inst.cls && inst.btn);
+    await p.context().close();
+
+    /* ---------- iPhone ---------- */
+    p = await newPage({ ...devices["iPhone 13"] });
+    await p.goto(`${BASE}/`);
+    await p.waitForTimeout(3500); // let the intro finish
+    const iosBtn = p.locator("#app-button");
+    const iosLabel = (await iosBtn.isVisible()) ? await iosBtn.innerText() : "(hidden)";
+    await iosBtn.tap().catch(() => {});
+    await p.waitForTimeout(300);
+    const sheetOpen = await p.evaluate(() => document.getElementById("ios-install").open);
+    await p.getByText("Got it").tap().catch(() => {});
+    await p.waitForTimeout(300);
+    const sheetClosed = await p.evaluate(() => !document.getElementById("ios-install").open);
+    check("NP-PWA-09 iPhone Safari offers Add to Home Screen help", iosLabel.includes("Install") && sheetOpen && sheetClosed, iosLabel);
+    // Stroke the pet up and down with a finger: on a phone that gesture would normally scroll the page.
+    const petsAtStart = (await saved(p)).stats.pets;
+    const pb = await p.locator("#pet").boundingBox();
+    const cx = pb.x + pb.width / 2, cy = pb.y + pb.height / 2;
+    const cdp = await p.context().newCDPSession(p);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cx, y: cy - 20 }] });
+    for (let i = 1; i <= 16; i++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: cx, y: cy - 20 + (i % 2 ? 40 : 0) }] });
+      await p.waitForTimeout(30);
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await p.waitForTimeout(300);
+    const stroked = (await saved(p)).stats.pets - petsAtStart;
+    const touch = await p.evaluate(() => {
+      const name = document.getElementById("pet-name");
+      const small = [...document.querySelectorAll(".app button, .app summary, .swatch")]
+        .filter((el) => el.offsetParent && !el.closest(".stage"))
+        .filter((el) => { const r = el.getBoundingClientRect(); return r.height < 44 || r.width < 44; })
+        .map((el) => el.id || el.className || el.tagName);
+      return {
+        keyboard: name.enterKeyHint === "done" && name.autocapitalize === "words",
+        callout: getComputedStyle(document.querySelector(".app")).webkitTouchCallout === "none" || getComputedStyle(document.querySelector(".app")).userSelect === "none",
+        small,
+      };
+    });
+    check("NP-PWA-10 a finger stroke on the pet pets it instead of scrolling", stroked >= 1, `pets +${stroked}`);
+    check("NP-PWA-10 touch targets are at least 44 px", touch.small.length === 0, touch.small.join(", "));
+    check("NP-PWA-10 name keyboard and long-press behave like an app", touch.keyboard && touch.callout);
     await p.context().close();
 
     for (const [w, h, name] of [[1280, 800, "desktop"], [1180, 820, "tablet landscape"], [844, 390, "phone landscape"], [750, 342, "iPhone 13 landscape"], [667, 375, "small phone landscape"]]) {

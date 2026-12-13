@@ -53,20 +53,22 @@ body {
   touch-action: manipulation;
 }
 
-/* Installed as an app (full screen or standalone): fill the screen and feel native. */
-.installed body {
-  min-height: 100dvh;
-}
-
-.installed .app {
+/* Feel like an app, not a web page, in a tab too: long presses don't select text or open
+   callouts, except in the name field. */
+.app {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
 }
 
-.installed .pet-name {
+.pet-name {
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* Installed as an app (full screen or standalone): fill the screen. */
+.installed body {
+  min-height: 100dvh;
 }
 
 
@@ -131,7 +133,8 @@ body {
 }
 
 .app-button {
-  padding: 8px 12px;
+  min-height: 44px; /* a full touch target */
+  padding: 8px 14px;
   border: 0;
   border-radius: 999px;
   background: var(--card);
@@ -148,6 +151,9 @@ body {
 
 .mood-chip {
   flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 44px; /* matches the button beside it */
   padding: 8px 12px;
   border-radius: 999px;
   background: var(--card);
@@ -227,6 +233,8 @@ body {
 .pet {
   z-index: 5;
   border-radius: 30%;
+  /* A finger stroking the pet pets it instead of scrolling the page. */
+  touch-action: none;
 }
 
 .pet.outside {
@@ -531,7 +539,9 @@ summary:focus-visible {
 .more summary {
   cursor: pointer;
   font-weight: 800;
-  min-height: 28px;
+  /* A full 44 px touch target; keeps the disclosure triangle. */
+  padding: 11px 0;
+  line-height: 22px;
 }
 
 .more h2 {
@@ -616,6 +626,50 @@ summary:focus-visible {
   background: #fff;
   font-weight: 700;
   color: #c4506e;
+  cursor: pointer;
+}
+
+/* "Add to Home Screen" help for iPhone and iPad (NP-PWA-09): a sheet at the bottom of the screen. */
+.sheet {
+  width: min(100% - 24px, 440px);
+  margin: auto auto max(12px, env(safe-area-inset-bottom));
+  padding: 20px 22px 18px;
+  border: 0;
+  border-radius: 24px;
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 18px 50px rgba(120, 60, 80, 0.3);
+}
+
+.sheet::backdrop {
+  background: rgba(60, 30, 40, 0.35);
+}
+
+.sheet h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+}
+
+.sheet ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+  line-height: 1.6;
+}
+
+.sheet p {
+  margin: 0 0 14px;
+  font-size: 14px;
+  color: var(--soft);
+}
+
+.sheet-close {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ink);
+  font-weight: 800;
+  color: #fff;
   cursor: pointer;
 }
 

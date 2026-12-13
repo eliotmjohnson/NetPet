@@ -7,6 +7,12 @@ const installed = () =>
   (window.matchMedia?.("(display-mode: fullscreen)").matches && !document.fullscreenElement) ||
   navigator.standalone === true;
 
+/** iPhone, iPad (including iPadOS, which reports itself as a Mac) and iPod. Every browser there
+ * uses Safari's engine: none offers an install prompt, but all can "Add to Home Screen". */
+const isIOS = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
 export function setupPwa(button) {
   if ("serviceWorker" in navigator && window.isSecureContext) {
     navigator.serviceWorker.register("sw.js").catch(() => {
@@ -14,6 +20,9 @@ export function setupPwa(button) {
     });
   }
   document.documentElement.classList.toggle("installed", installed());
+  // Ask the browser not to clear the pet's save when space runs low. Installed apps usually get this.
+  navigator.storage?.persist?.().catch(() => {});
+  const iosHelp = document.getElementById("ios-install");
 
   let installEvent = null;
   const fullscreenOk = document.fullscreenEnabled && !!document.documentElement.requestFullscreen;
@@ -23,6 +32,12 @@ export function setupPwa(button) {
       button.hidden = false;
       button.textContent = "⬇️ Install";
       button.setAttribute("aria-label", "Install Net Pet as an app");
+      return;
+    }
+    if (isIOS() && !installed() && iosHelp?.showModal) {
+      button.hidden = false;
+      button.textContent = "📲 Install";
+      button.setAttribute("aria-label", "How to add Net Pet to your Home Screen");
       return;
     }
     if (fullscreenOk && !installed()) {
@@ -53,6 +68,10 @@ export function setupPwa(button) {
       e.prompt();
       await e.userChoice.catch(() => null);
       show();
+      return;
+    }
+    if (isIOS() && !installed() && iosHelp?.showModal) {
+      iosHelp.showModal();
       return;
     }
     try {

@@ -6,7 +6,7 @@ Net Pet is a little dog-like square who lives in a cozy 3D room and needs food, 
 
 ## Installing
 
-Net Pet is an installable app that runs full screen and works offline. In Chrome or Edge, use the **Install** button in the header (or the install icon in the address bar). On iPhone or iPad, tap **Share → Add to Home Screen**. On Android, use **Install app** from the browser menu.
+Net Pet is an installable app that runs full screen and works offline. In Chrome or Edge, use the **Install** button in the header (or the install icon in the address bar). On iPhone or iPad, tap **📲 Install** in the header for the steps (**Share → Add to Home Screen**). Installing is worth it on iOS: Safari can clear a website's data after a week without a visit, but not a Home Screen app's. On Android, use **Install app** from the browser menu.
 
 ## Playing
 

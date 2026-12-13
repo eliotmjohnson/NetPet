@@ -642,6 +642,8 @@ function setupPointer() {
     stroke = 0;
   });
   pet.addEventListener("click", () => petPet("tap"));
+  // A long press on the room shouldn't open the browser's image or link menu.
+  $("stage").addEventListener("contextmenu", (e) => e.preventDefault());
   pet.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
@@ -775,6 +777,10 @@ function boot() {
   nameInput.addEventListener("input", () => {
     state.name = nameInput.value.trim().slice(0, 16) || "Pixel";
     render();
+  });
+  // Enter finishes renaming and puts the phone keyboard away.
+  nameInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") nameInput.blur();
   });
   nameInput.addEventListener("change", () => {
     persist();
