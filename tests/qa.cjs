@@ -174,6 +174,14 @@ function check(id, ok, detail = "") {
     await btn(p, "train").click();
     s = await saved(p);
     check("NP-TRAIN-07 show off counted separately", s.stats.shows === 1 && s.stats.lessons === 5, `shows=${s.stats.shows} lessons=${s.stats.lessons}`);
+    const before = consoleProblems.length;
+    for (let i = 0; i < 8; i++) {
+      await p.waitForFunction(() => !document.querySelector('[data-action="train"]').disabled);
+      await btn(p, "train").click();
+      await p.waitForTimeout(250);
+    }
+    s = await saved(p);
+    check("NP-TRAIN-07 show off works every time with all tricks learned", s.stats.shows === 9 && consoleProblems.length === before, `shows=${s.stats.shows}`);
 
     /* ---------- bad save ---------- */
     await p.goto(`${BASE}/README.md`);

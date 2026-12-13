@@ -433,7 +433,8 @@ export const BEHAVIORS = [
     weight: (s) =>
       s.learned.length && ["great", "good"].includes(mood(s).tone) ? 0.8 : 0,
     run: async (h, ctx) => {
-      const t = TRICKS.find((x) => x.id === pick(ctx.state.learned));
+      const id = pick(ctx.state.learned);
+      const t = TRICKS.find((x) => x.id === id);
       h.say(`look! I can ${t.name.toLowerCase()}!`);
       h.pose(t.pose);
       if (t.pose === "dead") h.eyes("closed");

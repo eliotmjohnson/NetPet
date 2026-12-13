@@ -542,7 +542,8 @@ const actions = {
 };
 
 function showOff() {
-  const t = TRICKS.find((x) => x.id === pick(state.learned));
+  const id = pick(state.learned);
+  const t = TRICKS.find((x) => x.id === id);
   state.stats.shows++;
   announce(`${state.name} shows off: ${t.name}!`);
   brain.run("train", async (h) => {
