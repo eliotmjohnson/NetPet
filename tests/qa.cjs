@@ -222,6 +222,9 @@ function check(id, ok, detail = "") {
     await p.locator("#pet").click();
     s = await saved(p);
     check("NP-INT-PET-01 clicking the 3D pet pets it", s.stats.pets === petsBefore + 1);
+    for (let i = 0; i < 4; i++) await p.locator("#pet").click();
+    const s2 = await saved(p);
+    check("NP-INT-PET-07 rapid petting gives bond once a minute", s2.stats.pets === petsBefore + 5 && s2.bond === s.bond, `pets +${s2.stats.pets - petsBefore}, bond ${s.bond}→${s2.bond}`);
     await p.waitForTimeout(2500);
     const box = await p.locator("#stage").boundingBox();
     const target = { x: box.x + box.width * 0.32, y: box.y + box.height * 0.72 };
@@ -239,6 +242,12 @@ function check(id, ok, detail = "") {
     }, playsBefore, { timeout: 15000 }).catch(() => {});
     s = await saved(p);
     check("NP-ACT-PLAY-02 the pet fetches the ball", s.stats.plays === playsBefore + 1);
+    const said = [];
+    await p.exposeFunction("__said", (t) => said.push(t));
+    await p.evaluate(() => new MutationObserver(() => window.__said(document.getElementById("bubble").textContent)).observe(document.getElementById("bubble"), { childList: true, characterData: true, subtree: true }));
+    await p.setViewportSize({ width: 700, height: 900 });
+    await p.waitForTimeout(1200);
+    check("NP-INT-RESIZE-01 the pet doesn't react to a resize", !said.some((t) => /room moved/.test(t)), said.join(" | "));
     await p.context().close();
 
     /* ---------- no WebGL ---------- */

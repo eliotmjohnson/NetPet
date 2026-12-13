@@ -192,6 +192,9 @@ function renderDetails() {
 /* ---------- interactions ---------- */
 
 const petTimes = [];
+// Petting gives bond at most once a minute, so bond can't be farmed by tapping.
+const PET_BOND_EVERY = 60000;
+let lastPetBond = -Infinity;
 function petPet(source) {
   if (brain.locked) return;
   const now = Date.now();
@@ -216,7 +219,9 @@ function petPet(source) {
   while (petTimes.length && now - petTimes[0] > 10000) petTimes.shift();
   petTimes.push(now);
   state.stats.pets++;
-  change({ love: 6, fun: 1, bond: 1 });
+  const bond = now - lastPetBond >= PET_BOND_EVERY ? 1 : 0;
+  if (bond) lastPetBond = now;
+  change({ love: 6, fun: 1, bond });
   view.burst("❤️", source === "tap" ? 2 : 1, 20);
   announce(`You pet ${state.name}.`);
   if (petTimes.length > 9 && state.needs.energy < 45) {
@@ -598,12 +603,18 @@ function onStageClick(e) {
   });
 }
 
+function markActive() {
+  pointer.lastMove = performance.now();
+  pointer.idleNoticed = false;
+}
+
 function setupPointer() {
+  document.addEventListener("pointerdown", markActive, true);
+  document.addEventListener("keydown", markActive, true);
   document.addEventListener("pointermove", (e) => {
     pointer.clientX = e.clientX;
     pointer.clientY = e.clientY;
-    pointer.lastMove = performance.now();
-    pointer.idleNoticed = false;
+    markActive();
     const spot = view.floorAt(e.clientX, e.clientY);
     if (spot) {
       pointer.x = spot.pct;
@@ -682,23 +693,6 @@ document.addEventListener("visibilitychange", () => {
     h.burst("❤️", 2);
     await h.wait(1600);
   });
-});
-
-let resizeTimer = 0;
-let lastResizeReaction = 0;
-window.addEventListener("resize", () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => {
-    if (state.asleep || brain.locked || Date.now() - lastResizeReaction < 30000)
-      return;
-    lastResizeReaction = Date.now();
-    brain.run("resize", async (h) => {
-      h.eyes("wide");
-      h.pose("jump");
-      h.say("whoa! the room moved!");
-      await h.wait(1300);
-    });
-  }, 300);
 });
 
 /* ---------- greeting ---------- */
