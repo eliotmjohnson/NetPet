@@ -252,6 +252,7 @@ body {
   width: 44px;
   height: 44px;
   border-radius: 50%;
+  /* Below the pet; a press right on the drawn ball still reaches it (see setupBallDrag in main.js). */
   z-index: 4;
   /* Dragging the ball picks it up instead of scrolling the page. */
   touch-action: none;

@@ -430,6 +430,18 @@ function check(id, ok, detail = "") {
     });
     check("NP-PWA-10 a finger stroke on the pet pets it instead of scrolling", stroked >= 1, `pets +${stroked}`);
     check("NP-PWA-10 touch targets are at least 44 px", touch.small.length === 0, touch.small.join(", "));
+    // Flick the ball up the screen with a finger, toward the back wall: the held ball is stopped at the wall,
+    // and headless frames are slow, so this also covers flicks measured from the pointer and on the events' clock.
+    const bb = await p.locator("#ball").boundingBox();
+    const bx = bb.x + bb.width / 2, by = bb.y + bb.height / 2;
+    const scrollBefore = await p.evaluate(() => scrollY);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: bx, y: by }] });
+    for (let i = 1; i <= 4; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: bx + i * 30, y: by - i * 40 }] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await p.waitForTimeout(150);
+    const flicked = await status(p);
+    const scrolled = (await p.evaluate(() => scrollY)) - scrollBefore;
+    check("NP-ACT-PLAY-04 a finger flick toward a wall throws the ball, without scrolling", flicked === "You threw the ball!" && scrolled === 0, `"${flicked}", scrolled ${scrolled}px`);
     check("NP-PWA-10 name keyboard and long-press behave like an app", touch.keyboard && touch.callout);
     await p.context().close();
 

@@ -24,7 +24,7 @@ The pet never dies. If neglected, they just get sad, and they forgive you when y
 
 ## Spec and QA
 
-[`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code: update the spec and the docs in the same commit as any change that affects them (the checklist is in [`CLAUDE.md`](CLAUDE.md)).
+[`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code: update the spec and the docs in the same commit as any change that affects them. Every change also gets a code review, a spec review and a QA pass before it's committed: the definition of done and the docs checklist are in [`CLAUDE.md`](CLAUDE.md).
 
 The automated QA suite drives the app in a headless browser and checks the requirements by ID. It runs on GitHub for every push and pull request. To run it locally:
 

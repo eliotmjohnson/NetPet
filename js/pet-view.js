@@ -464,35 +464,40 @@ export class PetView {
     return true;
   }
 
-  /** Move the held ball under the pointer, a little above the floor. */
-  dragBall(clientX, clientY) {
+  /** Move the held ball under the pointer, a little above the floor. `ms` is the event's time (performance.now clock). */
+  dragBall(clientX, clientY, ms = performance.now()) {
     if (!this.grabbed) return;
     const p = this.handAt(clientX, clientY);
     this.ball.set(clamp(p.x, BALL_BOUNDS.minX, BALL_BOUNDS.maxX), HAND_Y, clamp(p.z, BALL_BOUNDS.minZ, BALL_BOUNDS.maxZ));
-    const t = performance.now() / 1000;
-    this.drag.push({ t, x: this.ball.x, z: this.ball.z });
+    const t = ms / 1000;
+    // The flick is measured from the pointer itself, not the ball kept inside the room,
+    // so flicking toward a nearby wall still throws (it bounces off the wall).
+    this.drag.push({ t, x: p.x, z: p.z });
     while (this.drag.length > 2 && t - this.drag[0].t > 0.15) this.drag.shift();
   }
 
   /**
    * Let go of the ball. A quick flick throws it in the direction and at the speed of the flick;
-   * a slow release just drops it where it is. Returns { thrown, pct, z } with where it will stop.
+   * a slow release, a release after holding still, or canThrow false just drops it where it is.
+   * `ms` is when it was let go (the event's time). Returns { thrown, pct, z } with where it will stop.
    */
-  releaseBall() {
+  releaseBall(canThrow = true, ms = performance.now()) {
     if (!this.grabbed) return null;
     this.grabbed = false;
     this.ballEl.classList.remove("grabbed");
-    const now = performance.now() / 1000;
-    const d = this.drag;
+    // Held still for a moment before letting go (no moves for 0.1 s): a drop, not a throw.
+    // Otherwise the speed is that of the moves in the last 0.1 s before the release. Both are
+    // measured on the events' own clock, so a slow frame doesn't turn a flick into a drop.
+    const last = this.drag[this.drag.length - 1];
+    const moving = canThrow && last && ms / 1000 - last.t <= 0.1;
+    const recent = moving ? this.drag.filter((m) => last.t - m.t <= 0.1) : [];
     let vx = 0;
     let vz = 0;
-    // Only the last moment counts: moving, stopping, then letting go is a drop, not a throw.
-    if (d.length >= 2 && now - d[d.length - 1].t < 0.1) {
-      const a = d[0];
-      const b = d[d.length - 1];
-      const dt = Math.max(0.016, b.t - a.t);
-      vx = (b.x - a.x) / dt;
-      vz = (b.z - a.z) / dt;
+    if (recent.length >= 2) {
+      const a = recent[0];
+      const dt = Math.max(0.016, last.t - a.t);
+      vx = (last.x - a.x) / dt;
+      vz = (last.z - a.z) / dt;
     }
     this.drag = [];
     let speed = Math.hypot(vx, vz);

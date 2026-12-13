@@ -577,7 +577,7 @@ function chaseBall() {
   });
 }
 
-/** While the owner holds the ball up, an awake pet watches it and begs (NP-ACT-PLAY-04). */
+/** While the owner holds the ball up, an awake pet watches it and begs (NP-ACT-PLAY-06). */
 function watchHeldBall() {
   if (brain.locked || state.asleep || ["eat", "drink", "bath", "train"].includes(brain.current)) return;
   brain.run("watchBall", async (h) => {
@@ -595,38 +595,74 @@ function watchHeldBall() {
 
 /**
  * Pick the ball up by pressing on it and dragging; let go with a flick to throw it, or let go
- * slowly to put it down right there (NP-ACT-PLAY-04/05). A press without a drag is a click (Play).
+ * slowly to put it down right there (NP-ACT-PLAY-04/05). A tap, or Enter on the ball, is Play (NP-ACT-PLAY-01).
  */
 function setupBallDrag() {
   const ball = $("ball");
   let press = null;
   let dragged = false;
-  ball.addEventListener("pointerdown", (e) => {
-    if (e.button > 0 || view.holding) return;
-    press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  // A press on the ball is handled when it ends (a tap is Play, a drag picks it up), so the click the
+  // browser sends after it is swallowed. That click may not even reach the ball: a press passed on
+  // from the pet (below) clicks their shared parent, the room, which would call the pet over.
+  let swallowClickUntil = 0;
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (performance.now() > swallowClickUntil) return;
+      swallowClickUntil = 0;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true,
+  );
+  const startPress = (e) => {
+    if (e.button > 0 || view.holding) return false;
+    press = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
     dragged = false;
     try {
       ball.setPointerCapture(e.pointerId);
     } catch {
       // Synthetic events have no real pointer to capture; the drag still works.
     }
-  });
+    return true;
+  };
+  ball.addEventListener("pointerdown", startPress);
+  // The pet's tap target sits above the ball's. A press right on the drawn ball (often at the pet's
+  // feet after a fetch) still picks up the ball; anywhere else on the pet pets it (NP-3D-04).
+  $("pet").addEventListener(
+    "pointerdown",
+    (e) => {
+      const r = ball.getBoundingClientRect();
+      const onBall = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) < 16;
+      if (onBall && startPress(e)) e.stopPropagation();
+    },
+    true,
+  );
   ball.addEventListener("pointermove", (e) => {
     if (!press || e.pointerId !== press.id) return;
     if (!dragged) {
       if (Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
       if (!view.grabBall()) return (press = null);
       dragged = true;
+      view.dragBall(press.x, press.y, press.t); // where the drag started counts toward the flick
       announce("You picked up the ball.");
       watchHeldBall();
     }
-    view.dragBall(e.clientX, e.clientY);
+    // A fast flick can arrive as one event per frame with the rest coalesced into it: use them all.
+    const moves = e.getCoalescedEvents?.() || [];
+    for (const m of moves.length ? moves : [e]) view.dragBall(m.clientX, m.clientY, m.timeStamp || e.timeStamp);
   });
   const end = (e) => {
     if (!press || e.pointerId !== press.id) return;
     press = null;
-    if (!dragged) return;
-    const r = view.releaseBall();
+    swallowClickUntil = performance.now() + 400;
+    if (!dragged) {
+      if (e.type === "pointerup") actions.play(); // a tap
+      return;
+    }
+    dragged = false;
+    // A cancelled gesture (the system took it over) puts the ball down rather than throwing it.
+    const r = view.releaseBall(e.type === "pointerup", e.timeStamp);
     if (!r) return;
     if (r.thrown) {
       announce("You threw the ball!");
@@ -638,11 +674,8 @@ function setupBallDrag() {
   ball.addEventListener("pointerup", end);
   ball.addEventListener("pointercancel", end);
   ball.addEventListener("click", (e) => {
+    // Only clicks with no pointer press before them get here: Enter or Space on the focused ball.
     e.stopPropagation();
-    if (dragged) {
-      dragged = false; // the click that ends a drag isn't a Play
-      return;
-    }
     actions.play();
   });
 }

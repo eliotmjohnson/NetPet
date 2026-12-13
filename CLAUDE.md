@@ -11,6 +11,14 @@ When you change behavior:
 - Add or update the check in `tests/qa.cjs`, and keep the spec's 🤖 markers in sync (the suite fails if they drift).
 - Run `npm test` and make sure it passes. First-time setup: `npm install && npx playwright install chromium`.
 
+## Definition of done
+
+Every change, however small, goes through all three before it's committed. Fix what they find in the same change, then run them again; say in the commit or reply what was checked and anything that couldn't be.
+
+1. **Code review.** Read the whole diff as a reviewer, not as its author (the `/code-review` skill helps). Look for bugs and edge cases: input on touch, mouse and keyboard; slow frames on phones; sleep, walks and other behaviors already running; reduced motion; no WebGL; old saves and reloads. Check that comments and requirement IDs in the code are right, and that there's no dead or debug code left.
+2. **Spec review.** Every requirement the change touches says exactly what the code now does, including the numbers, and the acceptance check still tests it. New behavior has its own ID. Go through the "Keep the spec and docs in step" table below. Where the spec and code disagree and you can't tell which is right, ask.
+3. **QA.** `npm test` passes, with a check added or updated for the change wherever it can be automated. Then try the change in a real browser (Playwright is fine): desktop, and a phone size using real touch input where the change involves touch. Do the smoke-test steps in `SPEC.md` §21 that the change touches, and look at screenshots. The console must stay clean.
+
 ## Keep the spec and docs in step
 
 The docs are part of the change, not a follow-up. A change isn't done until everything that describes it is true again, in the same commit. Before you commit, go through this list and update whatever the change touches:
