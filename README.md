@@ -24,7 +24,7 @@ The pet never dies. If neglected, they just get sad, and they forgive you when y
 
 ## Spec and QA
 
-[`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code.
+[`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code: update the spec and the docs in the same commit as any change that affects them (the checklist is in [`CLAUDE.md`](CLAUDE.md)).
 
 The automated QA suite drives the app in a headless browser and checks the requirements by ID. It runs on GitHub for every push and pull request. To run it locally:
 
@@ -49,7 +49,7 @@ Plain HTML, CSS, and JavaScript modules. No build step. The only runtime library
 | `js/pwa.js` | Service worker registration, Install and full-screen button |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline cache, app manifest, app icons |
 | `vendor/` | Three.js (MIT), the only runtime library |
-| `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle, resizing), and the game loop |
+| `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle), and the game loop |
 | `tests/qa.cjs` | Automated QA against `SPEC.md` |
 
 ## Running locally

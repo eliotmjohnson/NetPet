@@ -421,6 +421,25 @@ function check(id, ok, detail = "") {
 
     check("NP-PLAT-03 no console errors or warnings", consoleProblems.length === 0, consoleProblems.join(" | "));
 
+    /* ---------- docs list every app file, and the offline cache has them ---------- */
+    {
+      const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8");
+      const readme = read("README.md"), specText = read("SPEC.md"), sw = read("sw.js");
+      const shell = [...sw.matchAll(/^\s*"([^"]+)",?$/gm)].map((m) => m[1]);
+      const files = [
+        ...fs.readdirSync(path.join(ROOT, "js")).filter((f) => f.endsWith(".js")).map((f) => `js/${f}`),
+        ...fs.readdirSync(path.join(ROOT, "icons")).filter((f) => f.endsWith(".png")).map((f) => `icons/${f}`),
+      ];
+      const problems = [];
+      for (const f of files) {
+        if (!shell.includes(f)) problems.push(`${f} not cached in sw.js`);
+        if (f.startsWith("js/") && !readme.includes(`\`${f}\``)) problems.push(`${f} missing from README`);
+        if (f.startsWith("js/") && !specText.includes(`\`${f}\``)) problems.push(`${f} missing from SPEC code map`);
+      }
+      for (const f of shell) if (f !== "./" && !fs.existsSync(path.join(ROOT, f))) problems.push(`sw.js caches missing ${f}`);
+      check("NP-QA-02 README, spec code map and offline cache list every app file", !problems.length, problems.join("; "));
+    }
+
     /* ---------- the spec's 🤖 markers match what this suite checks ---------- */
     const tested = new Set();
     for (const r of results) {

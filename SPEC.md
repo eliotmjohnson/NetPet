@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.5**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.6**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -11,6 +11,7 @@ This is the source of truth for what Net Pet does. Product decisions, code chang
 - New requirement: add it to the right section with the next free number. IDs are never reused or renumbered. If a requirement is dropped, keep its row, mark it **Removed in vX.Y** and say why.
 - Exact text in quotes (status lines, labels, button text) must match. Speech-bubble lines are picked at random from a set, so QA checks that a bubble appears, not its exact words, unless a line is quoted as the only one.
 - Numbers (rates, thresholds, timings) are part of the requirement. Changing one is a behavior change.
+- Keep the spec and docs true. A change isn't done until everything describing it is updated in the same commit: this spec, its change log, `README.md`, the code map (§21) and, if the look changed, the screenshots in `docs/media/`. `CLAUDE.md` has the full checklist. If you find a doc that's already wrong, fix it.
 
 - [1. Product overview](#1-product-overview)
 - [2. Glossary and conventions](#2-glossary-and-conventions)
@@ -426,6 +427,7 @@ Requirements it checks are marked 🤖. The suite also checks that those markers
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | NP-QA-01 🤖 | The 🤖 markers in this spec match exactly the requirement IDs the automated suite checks. | `npm test` fails if a marked ID isn't tested or a tested ID isn't marked. |
+| NP-QA-02 🤖 | Every script in `js/` is listed in the README's file table and this spec's code map, and every script and icon is in the offline cache list in `sw.js` (which lists only files that exist). | `npm test` fails if a file is added, renamed or removed without updating them. |
 
 ### Setting up states
 Most checks need a specific state. Edit the save from the browser console **on a different page of the same site** (for example `/README.md`), then open `/`. Editing on the app page itself doesn't work: the app saves on reload and overwrites your edit.
@@ -481,6 +483,8 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.6**: docs are part of every change. Added the rule to "How to use this spec" and a full checklist to `CLAUDE.md`, plus NP-QA-02, which fails the suite if the README, the code map or the offline cache list falls behind the files. Fixed a stale README line that still said the pet reacts to resizing (removed in v1.4).
 
 **v1.5**: mobile and iOS.
 - Added: iPhone and iPad users get an "📲 Install" button with Add to Home Screen steps (NP-PWA-09, NP-PWA-06). Installing matters most on iOS: it removes Safari's bars, and iOS doesn't clear a Home Screen app's data after a week unused.
