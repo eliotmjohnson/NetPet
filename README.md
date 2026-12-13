@@ -18,6 +18,10 @@ Net Pet is a little dog-like square who needs food, water, love, play, sleep, ba
 
 The pet never dies. If neglected, they just get sad, and they forgive you when you come back.
 
+## Spec and QA
+
+[`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code.
+
 ## How it works
 
 Plain HTML, CSS, and JavaScript modules. No build step and no dependencies.
