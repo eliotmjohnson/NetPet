@@ -276,7 +276,7 @@ function check(id, ok, detail = "") {
     check("NP-ACT-PLAY-02 the pet fetches the ball", s.stats.plays === playsBefore + 1);
     await p.waitForTimeout(2000);
     const ballBefore = s.ball;
-    await dragBall(p, -6, 3, 10, 300);
+    await dragBall(p, -6, 3, 10, 600);
     await p.waitForTimeout(800);
     const dropStatus = await status(p);
     s = await saved(p);

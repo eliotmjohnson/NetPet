@@ -473,7 +473,7 @@ export class PetView {
     // The flick is measured from the pointer itself, not the ball kept inside the room,
     // so flicking toward a nearby wall still throws (it bounces off the wall).
     this.drag.push({ t, x: p.x, z: p.z });
-    while (this.drag.length > 2 && t - this.drag[0].t > 0.15) this.drag.shift();
+    while (this.drag.length > 4 && t - this.drag[0].t > 0.3) this.drag.shift();
   }
 
   /**
@@ -485,12 +485,16 @@ export class PetView {
     if (!this.grabbed) return null;
     this.grabbed = false;
     this.ballEl.classList.remove("grabbed");
-    // Held still for a moment before letting go (no moves for 0.1 s): a drop, not a throw.
-    // Otherwise the speed is that of the moves in the last 0.1 s before the release. Both are
-    // measured on the events' own clock, so a slow frame doesn't turn a flick into a drop.
-    const last = this.drag[this.drag.length - 1];
-    const moving = canThrow && last && ms / 1000 - last.t <= 0.1;
-    const recent = moving ? this.drag.filter((m) => last.t - m.t <= 0.1) : [];
+    // Held still for a moment before letting go: a drop, not a throw. Otherwise the speed is that of the
+    // moves just before the release. "A moment" is 0.1 s, or up to 0.3 s if the device's move updates
+    // come more slowly (a busy phone: two of its slowest recent updates), so a slow frame doesn't turn
+    // a flick into a drop. All on the events' own clock.
+    const d = this.drag;
+    const last = d[d.length - 1];
+    const gaps = d.slice(-4).map((m, i, a) => (i ? m.t - a[i - 1].t : 0)).slice(1);
+    const moment = clamp(2 * Math.max(0, ...gaps), 0.1, 0.3);
+    const moving = canThrow && last && ms / 1000 - last.t <= moment;
+    const recent = moving ? d.filter((m) => last.t - m.t <= moment) : [];
     let vx = 0;
     let vz = 0;
     if (recent.length >= 2) {
