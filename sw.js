@@ -1,7 +1,7 @@
 // Net Pet service worker: keeps the whole app on the device so it opens instantly and works offline.
 // Strategy: answer from the cache right away, and refresh the cache from the network in the background,
 // so a new version arrives on the next launch. Bump VERSION when the list of files changes.
-const VERSION = "netpet-v1.5.0";
+const VERSION = "netpet-v1.7.0";
 const SHELL = [
   "./",
   "index.html",
@@ -52,7 +52,9 @@ self.addEventListener("fetch", (event) => {
       const isApp = req.mode === "navigate" && (url.href.split("?")[0] === root || url.pathname.endsWith("/index.html"));
       const key = isApp ? root : req;
       const cached = await cache.match(key, { ignoreSearch: isApp });
-      const fresh = fetch(req)
+      // "no-cache" checks with the server, so the browser's own HTTP cache (GitHub Pages lets it keep
+      // files for 10 minutes) can't hand back the old version and hold an update back a launch.
+      const fresh = fetch(req, { cache: "no-cache" })
         .then((res) => {
           if (res.ok && res.type === "basic") cache.put(key, res.clone());
           return res;
