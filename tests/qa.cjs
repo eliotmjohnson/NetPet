@@ -229,10 +229,13 @@ function check(id, ok, detail = "") {
     const box = await p.locator("#stage").boundingBox();
     const target = { x: box.x + box.width * 0.32, y: box.y + box.height * 0.72 };
     await p.mouse.click(target.x, target.y);
-    await p.waitForTimeout(5000);
-    const petBox = await p.locator("#pet").boundingBox();
-    const petFeet = { x: petBox.x + petBox.width / 2, y: petBox.y + petBox.height };
-    const off = Math.hypot(petFeet.x - target.x, petFeet.y - target.y);
+    // The pet may wander off again after arriving, so look for it reaching the spot at any point.
+    let off = Infinity, petBox;
+    for (let t = 0; t < 30 && !(off < (petBox?.height ?? 0)); t++) {
+      await p.waitForTimeout(200);
+      petBox = await p.locator("#pet").boundingBox();
+      off = Math.hypot(petBox.x + petBox.width / 2 - target.x, petBox.y + petBox.height - target.y);
+    }
     check("NP-INT-ROOM-01 the pet walks to the clicked floor spot", off < petBox.height, `${Math.round(off)}px away`);
     const playsBefore = (await saved(p)).stats.plays;
     await btn(p, "play").click();
