@@ -39,6 +39,20 @@ export const TRICKS = [
 ];
 
 export const MAX_MESSES = 4;
+/** Messes land on open floor between the bed and the bowls, never on top of each other. */
+export const MESS_MIN = 22;
+export const MESS_MAX = 58;
+export const MESS_GAP = 9;
+const MESS_SLOTS = [23, 34.33, 45.67, 57]; // 11.33 apart; ±1 jitter keeps them ≥ 9 apart and inside 22–58
+
+export function messSpot(messes, random = Math.random) {
+  const jitter = () => (random() - 0.5) * 2;
+  const free = MESS_SLOTS.map((x) => x + jitter()).filter((x) =>
+    messes.every((m) => Math.abs(m.x - x) >= MESS_GAP),
+  );
+  if (free.length) return free[Math.floor(random() * free.length)];
+  return MESS_MIN + random() * (MESS_MAX - MESS_MIN);
+}
 
 export const clamp = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 
@@ -67,7 +81,7 @@ export function decay(s, minutes, rate = 1) {
     if (s.messes.length < MAX_MESSES)
       s.messes.push({
         id: Date.now() + Math.random(),
-        x: 22 + Math.random() * 50,
+        x: messSpot(s.messes),
       });
     s.stats.accidents++;
     events.push("accident");

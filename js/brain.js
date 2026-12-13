@@ -5,10 +5,14 @@ const SLEEP_BEHAVIORS = new Set(["sleep", "nap"]);
 
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-export const isNight = () => {
-  const h = new Date().getHours();
-  return h >= 22 || h < 7;
-};
+/** Time of day from the owner's clock: dawn 6–8, day 8–18, dusk 18–20, night 20–6. */
+export function skyPhase(h = new Date().getHours()) {
+  if (h >= 6 && h < 8) return "dawn";
+  if (h >= 8 && h < 18) return "day";
+  if (h >= 18 && h < 20) return "dusk";
+  return "night";
+}
+export const isNight = () => skyPhase() === "night";
 
 const THOUGHTS = {
   ecstatic: [
@@ -66,6 +70,10 @@ export class Brain {
     const { view, state } = this.ctx;
     if (state.asleep && !SLEEP_BEHAVIORS.has(name)) {
       state.asleep = false;
+      if (state.lightsOff) {
+        state.lightsOff = false;
+        this.ctx.onLightsAutoOn?.();
+      }
       this.ctx.render();
     }
     view.stop();

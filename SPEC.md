@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1, describes the app as built** (commit `980712b`). This is the source of truth for QA. Every requirement has an ID (`NP-…`) and a pass/fail acceptance check. When behavior changes, update this file in the same commit.
+Status: **v1.1**. This is the source of truth for QA. Every requirement has an ID (`NP-…`) and a pass/fail acceptance check. When behavior changes, update this file in the same commit. Requirements covered by the automated suite (`npm test`, §18) are named in its output.
 
 - [1. Product overview](#1-product-overview)
 - [2. Glossary and conventions](#2-glossary-and-conventions)
@@ -20,7 +20,7 @@ Status: **v1, describes the app as built** (commit `980712b`). This is the sourc
 - [16. Accessibility](#16-accessibility)
 - [17. Deployment](#17-deployment)
 - [18. QA guide](#18-qa-guide)
-- [19. Known gaps and open questions](#19-known-gaps-and-open-questions)
+- [19. Change log](#19-change-log)
 
 ---
 
@@ -159,15 +159,15 @@ All 9 buttons are disabled while a walk is in progress (NP-ACT-WALK-03). The Cle
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | NP-ACT-FEED-01 | Fills the food bowl to 3 portions, adds 1 to "Meals served" and +1 bond. Status: "You filled {name}'s food bowl." | Press with empty bowl; check the bowl, Memories and status. |
-| NP-ACT-FEED-02 | If the bowl is already full (3), nothing changes; the pet says "my bowl's already full!". | Press twice; the second press only shows the bubble. |
+| NP-ACT-FEED-02 | If the bowl is already full (3), nothing changes. Status: "{name}'s food bowl is already full." If awake, the pet also says "my bowl's already full!"; a sleeping pet stays quiet. | Press twice: the second press only shows the status (and the bubble, if awake). Repeat while asleep: no bubble. |
 | NP-ACT-FEED-03 | If food < 75 and the pet is awake, the pet goes straight to the bowl and eats. Otherwise, if awake, it comments (bubble). | Feed at food 50: the pet walks to x≈66 and eats. |
 | NP-ACT-FEED-04 | Eating: each portion takes 1.4 s and gives +28 food and +1 love. The pet stops when the bowl is empty or food ≥ 92. It runs to the bowl if food < 40 and says "FOOD!!". | Food 30 with a full bowl: it eats 3 portions (30→58→86→100, clamped). Food 70: it eats 1 portion (70→98) and stops. |
 
 ### Water
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-ACT-WATER-01 | Fills the water bowl to 3 portions, +1 bond. Status: "You filled {name}'s water bowl." | As Feed. |
-| NP-ACT-WATER-02 | If already full: no change; the pet says "water bowl is already full". | As Feed. |
+| NP-ACT-WATER-01 | Fills the water bowl to 3 portions, adds 1 to "Water refills" and +1 bond. Status: "You filled {name}'s water bowl." | As Feed. |
+| NP-ACT-WATER-02 | If already full: no change. Status: "{name}'s water bowl is already full." If awake, the pet also says "water bowl is already full"; a sleeping pet stays quiet. | As Feed. |
 | NP-ACT-WATER-03 | If water < 75 and awake, the pet drinks (each portion +35 water, +1 love, stops at bowl empty or water ≥ 92; runs and says "WATER!!" if < 40). Otherwise, if awake, it says "thanks! not thirsty yet". | As Feed. |
 
 ### Treat
@@ -192,6 +192,7 @@ All 9 buttons are disabled while a walk is in progress (NP-ACT-WALK-03). The Cle
 | NP-ACT-WALK-03 | For the whole walk all action buttons are disabled, petting and room clicks do nothing, and no autonomous behavior starts. Buttons re-enable when the walk ends, even if it ends early. | Try every button during a walk; all disabled. |
 | NP-ACT-WALK-04 | When the pet comes back: potty set to 100, +25 fun, −12 energy, −8 clean, +8 love, +3 bond, 1 added to "Walks". The game saves. | Check values after the walk. |
 | NP-ACT-WALK-05 | Walk wakes a sleeping pet (if energy ≥ 10). | Pet asleep with energy 50: Walk starts. |
+| NP-ACT-WALK-06 | A walk counts as soon as it starts. If the tab is hidden or the page is closed or reloaded mid-walk, the results in NP-ACT-WALK-04 are applied and saved right away. A walk is never counted twice. | Start a walk, close the tab after 3 s, reopen: "Walks" +1 and potty 100. Start a walk, switch tabs for 3 s and come back: when the walk ends, "Walks" has gone up by exactly 1. |
 
 ### Bath
 | ID | Requirement | Acceptance |
@@ -225,7 +226,7 @@ See §11.
 | NP-INT-ROOM-01 | Clicking empty room space (not the pet, ball or a mess) calls the pet over: it says something like "coming!", walks there (runs if energy > 50), sits and wags. | Click the floor at the left: the pet goes there. |
 | NP-INT-ROOM-02 | If love < 30, there is a 50% chance the pet ignores the call: it turns toward the spot and says "…", "*pretends not to notice*" or "hmph.". | At love 20, click 10 times (spaced out): roughly half are ignored. |
 | NP-INT-ROOM-03 | 5 or more room clicks within 1.5 s startle the pet: it jumps with wide eyes and says "eep!" or similar. | Click the floor 5 times fast. |
-| NP-INT-ROOM-04 | Room clicks do nothing while the pet is asleep or out on a walk. | Test both. |
+| NP-INT-ROOM-04 | Room clicks do nothing during a walk. While the pet is asleep, a room click doesn't wake it, but shows 💤 over the pet and the status "{name} is asleep.". | Test both. |
 | NP-INT-EYES-01 | While awake, the pet's eyes follow the pointer. | Move the mouse around: the pupils shift toward it. |
 | NP-INT-EYES-02 | The pet blinks every 2.2–6.4 s when its eyes are in their normal state. | Watch for 15 s. |
 | NP-INT-IDLE-01 | If the owner hasn't moved the pointer for 60 s and the tab is visible, the pet (awake, not busy) walks to the middle and asks something like "hello? …you still there?". Only once per idle period; any pointer movement resets it. | Leave the mouse still for 60 s. |
@@ -252,7 +253,7 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | potty | potty < 30 | Begs at the door to go out |
 | seekAttention | love < 50 | Comes to the cursor and asks for pets |
 | bringBall | not holding the ball, fun < 65, energy > 30 (1.8) | Fetches the ball and drops it at the cursor |
-| window | always (1.2) | Looks out the window (night lines after 22:00) and sometimes barks |
+| window | always (1.2) | Looks out the window (night lines at night, §11) and sometimes barks |
 | stretch | always (1.5 if energy < 50, else 0.7) | Stretches |
 | showTrick | knows a trick and mood tone is great or good (0.8) | Performs a learned trick on its own |
 | sulk | mood Sad, Lonely or Bored (1.5) | Sulks in the left corner |
@@ -275,11 +276,12 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | NP-SLEEP-01 | Napping: the pet walks to the bed (saying "*yawn*" or similar), lies down with closed eyes and shows 💤 every 2.6 s, sometimes with a sleep-talk line. Mood becomes "Sleeping". | Set energy 10: the pet goes to bed soon. |
 | NP-SLEEP-02 | The pet wakes on its own when energy reaches 96 and the lights are on, with "*big stretch* good nap!". | Set energy 95 while asleep with lights on: wakes within a few seconds. |
 | NP-SLEEP-03 | With the lights off, the pet does not wake on its own. | Lights off, energy 100: still asleep after 1 min. |
-| NP-SLEEP-04 | Treat, Play (when energy ≥ 50), Walk, Bath and Train wake a sleeping pet. Feed, Water, Clean and room clicks do not. | Check each while asleep. |
+| NP-SLEEP-04 | Treat, Play (when energy ≥ 50), Walk, Bath, Train and petting (when energy ≥ 60) wake a sleeping pet. Feed, Water, Clean and room clicks do not. | Check each while asleep. |
 | NP-LIGHT-01 | Lights off: the room darkens, the button becomes "💡 Lights on", status "Lights out. Goodnight!". If energy < 85 the pet goes to sleep; otherwise it says "but I'm not sleepy!" (and becomes very likely to nap once energy drops below 92). The setting is saved. | Press at energy 50 and at 90. Reload: still dark. |
 | NP-LIGHT-02 | Lights on: room lightens, button becomes "🌙 Lights off", status "Lights on.". If the pet is asleep with energy ≥ 60 it wakes ("*blinks* is it morning?"); otherwise it stays asleep ("*squints*… zzz"). | Test both energy levels. |
-| NP-TIME-01 | The window sky follows the owner's local clock: dawn 06:00–07:59, day 08:00–17:59, dusk 18:00–19:59, night 20:00–05:59. At night the room is styled darker. | Fake the clock to 07:00, 12:00, 19:00, 23:00. |
-| NP-TIME-02 | Between 22:00 and 06:59 the pet is sleepier (nap weight +1.5 when energy < 75) and its window lines are night-themed. On load at night, if energy < 60 and awake, it says "*yawn* it's late…" after 6 s. | Fake the clock to 23:00 with energy 50. |
+| NP-LIGHT-03 | If the owner wakes the pet (NP-SLEEP-04) while the lights are off, the lights come back on, and the status adds "{name} is awake, so the lights are back on." after the action's own message. The setting is saved. | Lights off, pet asleep: press Treat. The room lightens, the button reads "🌙 Lights off", and the status mentions the lights. |
+| NP-TIME-01 | There is one definition of time of day, from the owner's local clock: dawn 06:00–07:59, day 08:00–17:59, dusk 18:00–19:59, night 20:00–05:59. The window sky shows it, and at night the room is styled darker. Everything else that depends on night (NP-TIME-02) uses the same hours. | Fake the clock to 07:00, 12:00, 19:00, 21:00, 03:00. |
+| NP-TIME-02 | At night the pet is sleepier (nap weight +1.5 when energy < 75) and its window lines are night-themed. On load at night, if energy < 60 and awake, it says "*yawn* it's late…" after 6 s. | Fake the clock to 23:00 with energy 50. |
 
 ## 12. Tricks and training
 
@@ -288,22 +290,23 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
 | NP-TRAIN-01 | If energy < 12, the pet says "too tired to learn…" and nothing else happens. | Set energy 10; press Train. |
-| NP-TRAIN-02 | Otherwise each press is one training session ("Training sessions" +1) on the next unlearned trick. Status: "You ask {name} to {trick}." The pet walks to the middle, faces the owner, sits and tilts its head. Every attempt costs −4 energy and gives +4 fun, +1 bond. | Press Train; check values. |
+| NP-TRAIN-02 | Otherwise, while a trick is left to learn, each press is one training session ("Training sessions" +1) on the next unlearned trick. Status: "You ask {name} to {trick}." The pet walks to the middle, faces the owner, sits and tilts its head. Every attempt costs −4 energy and gives +4 fun, +1 bond. | Press Train; check values. |
 | NP-TRAIN-03 | Success chance = 30% + 8% per bond level + mood bonus (Over the moon +15%, Happy/Content +8%, ok-tone moods 0, bad-tone moods −15%), kept between 15% and 90%. | New friend + Happy = 38%; Forever pup + Over the moon = 85%. Verify statistically over 50+ tries or by stubbing `Math.random`. |
 | NP-TRAIN-04 | On failure the pet does something else and the status says "Not quite. Keep practicing {trick}!". Progress doesn't change. | Stub a failure. |
 | NP-TRAIN-05 | On success the pet performs the trick and progress goes up 34% (capped at 100). Below 100: status "Good job! {trick}: {n}% learned.". 3 successes learn a trick. | 34% → 68% → learned. |
 | NP-TRAIN-06 | When a trick is learned: +4 bond and +4 love extra, the pet says 'I learned "{trick}"!! 🎓' with 🎉, status "{name} learned {trick}!", and the trick shows ✅ "learned" in the profile. The game saves. | Learn Sit. |
-| NP-TRAIN-07 | Once all 6 tricks are learned, the button reads "Show off". Pressing it makes the pet perform a random learned trick ("{trick}? easy!"), +4 fun, +2 love, −2 energy, +1 bond, status "{name} shows off: {trick}!". | Set all learned; press it. |
+| NP-TRAIN-07 | Once all 6 tricks are learned, the button reads "Show off". Pressing it makes the pet perform a random learned trick ("{trick}? easy!"), +4 fun, +2 love, −2 energy, +1 bond, status "{name} shows off: {trick}!". This adds 1 to "Tricks shown off", not to "Training sessions". | Set all learned; press it. |
 | NP-TRAIN-08 | A happy pet (great or good tone) that knows at least one trick sometimes shows one off on its own ("look! I can {trick}!"). | Set 1 trick learned and mood Happy; watch for a few minutes. |
 
 ## 13. Accidents and messes
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-MESS-01 | When potty reaches 0: potty resets to 75, −12 clean, −5 love, "Accidents" +1, and a 💩 mess appears on the floor at a random spot between 22% and 72%. At most 4 messes are on the floor at once (further accidents still count but add no mess). | Set potty 0.5 and wait: a mess appears and the values change. |
+| NP-MESS-01 | When potty reaches 0: potty resets to 75, −12 clean, −5 love, "Accidents" +1, and a 💩 mess appears on the floor (NP-MESS-05). At most 4 messes are on the floor at once (further accidents still count but add no mess). | Set potty 0.5 and wait: a mess appears and the values change. |
 | NP-MESS-02 | While the page is open, an accident shows status "Uh oh, {name} had an accident. Take them on walks!" and the pet sulks: "oops… I couldn't hold it 😳" (unless out on a walk). | Same setup; check status and bubble. |
 | NP-MESS-03 | Messes are saved and survive reloads. | Reload with messes: still there. |
 | NP-MESS-04 | Each mess is a button labeled "Clean up this mess" (§8 NP-ACT-CLEAN-03). | Inspect. |
+| NP-MESS-05 | Messes land on open floor between the bed and the bowls (22%–58%), at least 9% apart, so they never cover each other or a bowl. They use one of 4 spots, picked at random with a little jitter. | Get 4 accidents: 4 separate messes, all left of the food bowl. |
 
 ## 14. Persistence and time away
 
@@ -330,7 +333,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | --- | --- | --- |
 | NP-PROF-01 | Fur color: 6 swatches (peach, mint, lavender, butter, sky, bubblegum). Choosing one recolors the pet right away, marks that swatch as selected (`aria-pressed="true"`), saves, and the pet says something like "ooh, fancy!". | Pick mint; reload: still mint. |
 | NP-PROF-02 | Tricks list: all 6 tricks in order, each showing ✅ "learned" or 🎓 with its progress %. | Matches the save's progress. |
-| NP-PROF-03 | Memories list: Meals served, Treats, Pets, Fetches, Walks, Baths, Training sessions, Accidents, each with its count. | Counts match the actions taken. |
+| NP-PROF-03 | Memories list: Meals served, Water refills, Treats, Pets, Fetches, Walks, Baths, Training sessions, Tricks shown off, Accidents, each with its count. Saves from before v1.1 start the new counts at 0. | Counts match the actions taken. |
 | NP-PROF-04 | "Adopt a new pet…" asks for confirmation ("Say goodbye to {name} and adopt a brand new pet? This can't be undone."). Cancel keeps everything. OK deletes the save and reloads into a brand-new pet with the first-visit greeting; the old pet is not re-saved on the way out. | Test Cancel and OK. |
 
 ## 16. Accessibility
@@ -350,8 +353,14 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | --- | --- | --- |
 | NP-DEP-01 | Every push to `main` (or a manual run) publishes the repo root to GitHub Pages via `.github/workflows/pages.yml`. Pages must be set to "GitHub Actions" as the source in repo settings. | After a push to `main`, the Actions run succeeds and the Pages URL serves the new version. |
 | NP-DEP-02 | The app works when served from a sub-path (`https://{user}.github.io/{repo}/`). All asset paths are relative. | Load the Pages URL; no 404s. |
+| NP-DEP-03 | Every push and pull request runs the automated QA suite (`.github/workflows/test.yml`). It must pass before merging to `main`. | The QA check is green on the pull request. |
 
 ## 18. QA guide
+
+### Automated suite
+`npm test` runs `tests/qa.cjs`: it serves the app, drives it in headless Chromium with Playwright, and prints PASS or FAIL for each requirement ID it covers. It takes under a minute. First-time setup: `npm install && npx playwright install chromium`. It also runs on GitHub for every push and pull request (NP-DEP-03).
+
+It checks: NP-GREET-01/03, NP-UI-03/04, NP-ACT-FEED-01/02, NP-ACT-WATER-01/02, NP-ACT-WALK-03/04/06, NP-ACT-CLEAN-01/02, NP-INT-ROOM-04, NP-INT-NAME-01, NP-LIGHT-03, NP-AWAY-05, NP-MESS-05, NP-TRAIN-05/06/07, NP-PROF-03, NP-SAVE-04, NP-TIME-01, NP-PLAT-03/04. Everything else, including the rest of the smoke test (play, bath, petting, room clicks), is still checked by hand. When you add or change a requirement, add or update its check.
 
 ### Setting up states
 Most checks need a specific state. Edit the save from the browser console **on a different page of the same site** (for example `/README.md`), then open `/`. Editing on the app page itself doesn't work: the app saves on reload and overwrites your edit.
@@ -386,16 +395,20 @@ Run at desktop (1280×800) and phone (375×740) sizes with the console open. Pas
 ### Full regression (before each release)
 Walk every requirement ID in this document and record pass/fail with the date, browser and commit. Requirements marked "statistically" or that depend on random choices pass if the behavior shows up within a reasonable number of tries or with `Math.random` stubbed.
 
-## 19. Known gaps and open questions
+## 19. Change log
 
-Found while writing this spec. They describe current behavior; decide whether each is intended, then update the spec or the code.
+**v1.1**: the gaps found while writing v1 are now requirements, and the app meets them.
 
-1. **Two definitions of night.** The window sky is "night" from 20:00 to 05:59, but sleepiness and night-time lines use 22:00 to 06:59. Should they match?
-2. **Some actions wake a pet that's been put to bed.** Treat, Bath, Train and Walk wake the pet even with the lights off; it then goes back to bed soon because lights-off strongly favors napping. Intended?
-3. **Water isn't counted in Memories.** Feed adds to "Meals served", but filling the water bowl isn't tracked anywhere.
-4. **"Show off" counts as a training session**, so "Training sessions" keeps rising after all tricks are learned.
-5. **Messes can overlap** each other and the food bowl, since they land anywhere from 22% to 72%.
-6. **Feed or Water on a full bowl while asleep** makes the sleeping pet speak ("my bowl's already full!").
-7. **Clicking the room while the pet is asleep** gives no feedback at all.
-8. **A walk interrupted by closing the page** gives no credit and isn't resumed. Acceptable?
-9. **No automated tests.** The smoke test above is manual; it should become a Playwright script in the repo, keyed to these IDs.
+| Was | Now |
+| --- | --- |
+| Two definitions of night (sky from 20:00, sleepiness from 22:00) | One definition, 20:00–05:59 (NP-TIME-01/02) |
+| Treat, Bath, Train or Walk woke the pet but left the lights off | Waking the pet turns the lights on (NP-LIGHT-03) |
+| Filling the water bowl wasn't counted | "Water refills" (NP-ACT-WATER-01, NP-PROF-03) |
+| "Show off" counted as a training session | Counted as "Tricks shown off" (NP-TRAIN-07) |
+| Messes could overlap each other and the food bowl | Fixed spots on open floor, 9%+ apart (NP-MESS-05) |
+| A sleeping pet talked about a full bowl | Status line only while asleep (NP-ACT-FEED-02, NP-ACT-WATER-02) |
+| Clicking the room while the pet slept did nothing | 💤 and "{name} is asleep." (NP-INT-ROOM-04) |
+| Closing the page mid-walk lost the walk | The walk counts (NP-ACT-WALK-06) |
+| No automated tests | `npm test`, run on every push and pull request (§18, NP-DEP-03) |
+
+**v1**: first spec, describing the app as built.

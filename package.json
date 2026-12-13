@@ -1,0 +1,11 @@
+{
+  "name": "netpet",
+  "private": true,
+  "description": "Net Pet. The app itself has no dependencies; this file only runs the QA suite.",
+  "scripts": {
+    "test": "node tests/qa.cjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

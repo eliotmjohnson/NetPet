@@ -22,9 +22,16 @@ The pet never dies. If neglected, they just get sad, and they forgive you when y
 
 [`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code.
 
+The automated QA suite drives the app in a headless browser and checks the requirements by ID. It runs on GitHub for every push and pull request. To run it locally:
+
+```bash
+npm install && npx playwright install chromium
+npm test
+```
+
 ## How it works
 
-Plain HTML, CSS, and JavaScript modules. No build step and no dependencies.
+Plain HTML, CSS, and JavaScript modules. No build step and no dependencies (Playwright is only used by the tests).
 
 | File | What it does |
 | --- | --- |
@@ -35,6 +42,7 @@ Plain HTML, CSS, and JavaScript modules. No build step and no dependencies.
 | `js/brain.js` | Autonomous behavior: picks what to do next based on needs, mood, and time of day |
 | `js/pet-view.js` | Moves and animates the pet, speech bubbles, particles, the ball |
 | `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle, resizing), and the game loop |
+| `tests/qa.cjs` | Automated QA against `SPEC.md` |
 
 ## Running locally
 

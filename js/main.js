@@ -10,7 +10,7 @@ import {
   clampNeeds,
 } from "./needs.js";
 import { PetView } from "./pet-view.js";
-import { Brain, pick, rand, isNight } from "./brain.js";
+import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
 
 const $ = (id) => document.getElementById(id);
 const loaded = load();
@@ -24,7 +24,18 @@ const pointer = {
   lastMove: performance.now(),
   idleNoticed: false,
 };
-const ctx = { state, view, places, change, render, cursorX: () => pointer.x };
+const ctx = {
+  state,
+  view,
+  places,
+  change,
+  render,
+  cursorX: () => pointer.x,
+  onLightsAutoOn: () => {
+    const now = $("status").textContent;
+    announce(`${now ? `${now} ` : ""}${state.name} is awake, so the lights are back on.`);
+  },
+};
 const brain = new Brain(ctx);
 
 /* ---------- state changes ---------- */
@@ -147,15 +158,7 @@ function render() {
   renderMesses();
   const stage = $("stage");
   stage.classList.toggle("dark", state.lightsOff);
-  const h = new Date().getHours();
-  const sky =
-    h >= 6 && h < 8
-      ? "dawn"
-      : h >= 8 && h < 18
-        ? "day"
-        : h >= 18 && h < 20
-          ? "dusk"
-          : "night";
+  const sky = skyPhase();
   $("window").className = `window ${sky}`;
   stage.classList.toggle("night", sky === "night");
   const lightsBtn = document.querySelector('[data-action="lights"]');
@@ -186,12 +189,14 @@ function renderDetails() {
   const st = state.stats;
   $("stat-list").innerHTML = [
     ["Meals served", st.feeds],
+    ["Water refills", st.waters],
     ["Treats", st.treats],
     ["Pets", st.pets],
     ["Fetches", st.plays],
     ["Walks", st.walks],
     ["Baths", st.baths],
     ["Training sessions", st.lessons],
+    ["Tricks shown off", st.shows],
     ["Accidents", st.accidents],
   ]
     .map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`)
@@ -277,9 +282,22 @@ function cleanMess(id) {
     view.say(pick(["thank you… 😳", "sorry about that", "much better!"]));
 }
 
+/** A walk counts once it starts: if the page is hidden or closed mid-walk, the owner still gets credit. */
+let walkOwed = false;
+function creditWalk() {
+  if (!walkOwed) return;
+  walkOwed = false;
+  state.stats.walks++;
+  change({ bladder: 100, fun: 25, energy: -12, hygiene: -8, love: 8, bond: 3 });
+}
+
 const actions = {
   feed() {
-    if (state.food >= 3) return view.say("my bowl's already full!");
+    if (state.food >= 3) {
+      announce(`${state.name}'s food bowl is already full.`);
+      if (!state.asleep) view.say("my bowl's already full!");
+      return;
+    }
     state.food = 3;
     state.stats.feeds++;
     change({ bond: 1 });
@@ -296,8 +314,13 @@ const actions = {
       );
   },
   water() {
-    if (state.water >= 3) return view.say("water bowl is already full");
+    if (state.water >= 3) {
+      announce(`${state.name}'s water bowl is already full.`);
+      if (!state.asleep) view.say("water bowl is already full");
+      return;
+    }
     state.water = 3;
+    state.stats.waters++;
     change({ bond: 1 });
     view.burstAt(places.water, "💧", 2);
     announce(`You filled ${state.name}'s water bowl.`);
@@ -371,6 +394,7 @@ const actions = {
       "walk",
       async (h) => {
         brain.locked = true;
+        walkOwed = true;
         render();
         try {
           h.pose("jump");
@@ -381,15 +405,7 @@ const actions = {
           await h.walkTo(118, true);
           $("away-banner").hidden = false;
           await h.wait(6500);
-          state.stats.walks++;
-          h.change({
-            bladder: 100,
-            fun: 25,
-            energy: -12,
-            hygiene: -8,
-            love: 8,
-            bond: 3,
-          });
+          creditWalk();
           $("away-banner").hidden = true;
           await h.walkTo(68, true);
           h.pose("sit");
@@ -466,9 +482,9 @@ const actions = {
   train() {
     if (brain.locked) return;
     if (state.needs.energy < 12) return view.say("too tired to learn…");
-    state.stats.lessons++;
     const next = TRICKS.find((t) => !state.learned.includes(t.id));
     if (!next) return showOff();
+    state.stats.lessons++;
     const m = mood(state);
     const toneBonus = { great: 0.15, good: 0.08, ok: 0, bad: -0.15 }[m.tone];
     const chance = clamp(
@@ -527,6 +543,7 @@ const actions = {
 
 function showOff() {
   const t = TRICKS.find((x) => x.id === pick(state.learned));
+  state.stats.shows++;
   announce(`${state.name} shows off: ${t.name}!`);
   brain.run("train", async (h) => {
     await h.walkTo(50);
@@ -567,7 +584,12 @@ function onStageClick(e) {
   const now = Date.now();
   while (clickTimes.length && now - clickTimes[0] > 1500) clickTimes.shift();
   clickTimes.push(now);
-  if (brain.locked || state.asleep) return;
+  if (brain.locked) return;
+  if (state.asleep) {
+    view.burst("💤");
+    announce(`${state.name} is asleep.`);
+    return;
+  }
   if (clickTimes.length >= 5) {
     clickTimes.length = 0;
     brain.run("startle", async (h) => {
@@ -654,6 +676,7 @@ let hiddenAt = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) {
     hiddenAt = Date.now();
+    creditWalk();
     persist();
     return;
   }
@@ -813,7 +836,10 @@ function boot() {
     checkIdle();
   }, 1000);
   setInterval(persist, 5000);
-  window.addEventListener("pagehide", persist);
+  window.addEventListener("pagehide", () => {
+    creditWalk();
+    persist();
+  });
   persist();
   greet();
   if (isNight() && !state.asleep && state.needs.energy < 60)
