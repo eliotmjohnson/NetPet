@@ -107,11 +107,21 @@ body {
   color: var(--ink);
 }
 
-.pet-name:hover,
+/* The editing box shows while you rename (NP-INT-NAME-01). With a mouse, hovering hints that the
+   name can be edited, but not right after you leave the field with the pointer still over it
+   (.left-hover, until the pointer moves off), and never on touch screens, where :hover sticks to
+   the last thing tapped. */
 .pet-name:focus {
   border-color: #f3c9d6;
   outline: none;
   background: #fff;
+}
+
+@media (hover: hover) {
+  .pet-name:hover:not(.left-hover) {
+    border-color: #f3c9d6;
+    background: #fff;
+  }
 }
 
 .meta {

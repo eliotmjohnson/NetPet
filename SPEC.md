@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.13**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.14**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -292,7 +292,7 @@ See §13.
 | NP-INT-IDLE-01 | If the owner hasn't done anything for 60 s (no pointer movement, tap, click or key press) and the tab is visible, the pet (awake, not busy) walks to the middle and asks something like "hello? …you still there?". Only once per idle period; any of those inputs resets it. | Leave the mouse still for 60 s. On a phone, keep tapping buttons for 2 min: the pet never asks. |
 | NP-INT-TAB-01 | Coming back to the tab after 20 s or more: an awake pet jumps and says something like "you came back!!"; a sleeping pet says "*ear twitch*". The game saves when the tab is hidden. Coming back after 20 minutes or more also counts as a visit (NP-MEM-07) and remembers the time apart (NP-MEM-04/05), since an installed app often resumes instead of reloading. | Switch tabs for 30 s and return. |
 | NP-INT-RESIZE-01 🤖 | Resizing the window or rotating the device just redraws the room; the pet doesn't react to it. | Resize: no speech bubble. |
-| NP-INT-NAME-01 🤖 | Clicking the name lets the owner rename the pet. Max 16 characters; leading and trailing spaces are trimmed; an empty name falls back to "Pixel". The new name shows everywhere right away and is saved when the field loses focus or Enter is pressed. An awake pet says "{name}? I love it!". | Rename to "Biscuit", reload: still "Biscuit". Clear the field and leave it: "Pixel". |
+| NP-INT-NAME-01 🤖 | Clicking the name lets the owner rename the pet. Max 16 characters; leading and trailing spaces are trimmed; an empty name falls back to "Pixel". The new name shows everywhere right away and is saved when the field loses focus or Enter is pressed. An awake pet says "{name}? I love it!". The field shows a white box with a pink dashed border while you rename; it goes away as soon as the field loses focus (Enter, Done, a tap or click elsewhere), even with the mouse still over it. With a mouse, hovering shows the box as a hint that the name can be edited, except right after leaving the field until the pointer has moved off it; touch screens never show the hint, since there the last tapped thing stays "hovered". | Rename to "Biscuit", reload: still "Biscuit". Clear the field and leave it: "Pixel". Click the name, press Enter without moving the mouse: no box. Move off and back on: the box shows. |
 
 ## 12. Autonomous behavior, personality and memory
 
@@ -581,6 +581,9 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.14**: the name field lets go.
+- Fixed: the name field's editing box sometimes stayed after you finished renaming: with the mouse still over the field, and on phones, where the last tapped thing stays "hovered". It now goes away when the field loses focus, and the hover hint is for mice only (NP-INT-NAME-01).
 
 **v1.13**: the room stays in view.
 - Changed: the care sheet has no bottom padding on phones, so the content it cuts off at peek or half runs right to the bottom edge. The 8 px left in v1.12 still showed as a thin strip under the cut-off profile list (NP-UI-15).

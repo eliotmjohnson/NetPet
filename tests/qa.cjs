@@ -191,6 +191,17 @@ function check(id, ok, detail = "") {
     await p.locator(".pet-name").press("Enter");
     s = await saved(p);
     check("NP-INT-NAME-01 empty name falls back to Pixel", s.name === "Pixel");
+    const nameBox = () => p.locator(".pet-name").evaluate((n) => getComputedStyle(n).borderTopColor !== "rgba(0, 0, 0, 0)");
+    await p.locator(".pet-name").click();
+    const boxWhileEditing = await nameBox();
+    await p.keyboard.press("Enter"); // the mouse is still over the field
+    const boxAfterEnter = await nameBox();
+    await p.mouse.move(5, 790);
+    await p.locator(".pet-name").hover();
+    const boxOnHoverAgain = await nameBox();
+    await p.mouse.move(5, 790);
+    check("NP-INT-NAME-01 the editing box goes away on leaving the field, mouse still over it",
+      boxWhileEditing && !boxAfterEnter && boxOnHoverAgain, `editing=${boxWhileEditing} afterEnter=${boxAfterEnter} hoverAgain=${boxOnHoverAgain}`);
 
     /* ---------- show off ---------- */
     await withSave(p, 's.learned = ["sit","paw","spin","highfive","roll","dead"]; s.stats.lessons = 5; s.stats.shows = 0; s.needs.energy = 90;');

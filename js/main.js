@@ -1042,6 +1042,15 @@ function boot() {
   nameInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter") nameInput.blur();
   });
+  // Leaving the field hides its editing box, even with the mouse still over it (NP-INT-NAME-01):
+  // the hover hint comes back once the pointer has moved off.
+  nameInput.addEventListener("blur", () => {
+    if (nameInput.matches(":hover")) nameInput.classList.add("left-hover");
+  });
+  nameInput.addEventListener("pointerleave", () => nameInput.classList.remove("left-hover"));
+  nameInput.addEventListener("pointerenter", (e) => {
+    if (e.pointerType === "mouse") nameInput.classList.remove("left-hover");
+  });
   nameInput.addEventListener("change", () => {
     persist();
     if (!state.asleep) view.say(`${state.name}? I love it!`);

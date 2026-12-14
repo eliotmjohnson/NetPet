@@ -179,6 +179,19 @@ const MIN = 60000, HOUR = 3600000, DAY = 86400000;
   check("NP-UI-12 no emoji in the page, the styles or the scripts", !found.length, found.join(", "));
 }
 
+/* ---------- the name field's hover hint is for mice only ---------- */
+{
+  // On touch screens :hover sticks to the last thing tapped, so a hover style outside
+  // @media (hover: hover) would keep the editing box up after renaming.
+  let css = read("style.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (let at; (at = css.indexOf("@media (hover: hover)")) >= 0; ) {
+    let i = css.indexOf("{", at) + 1;
+    for (let depth = 1; depth; i++) depth += css[i] === "{" ? 1 : css[i] === "}" ? -1 : 0;
+    css = css.slice(0, at) + css.slice(i);
+  }
+  check("NP-INT-NAME-01 the name field's hover hint is only for devices that can hover", !/\.pet-name:hover/.test(css));
+}
+
 /* ---------- docs list every app file, and the offline cache has them ---------- */
 {
   const readme = read("README.md"), specText = read("SPEC.md"), sw = read("sw.js");
