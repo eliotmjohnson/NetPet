@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.9.1**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.10**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -67,7 +67,8 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 | Locked | While a walk is in progress, all action buttons are disabled and no other behavior can start. |
 | Landmark | A fixed spot on the floor in front of an object, given as % across the room: bed 13, window 42, food bowl 66, water bowl 78, door 93. |
 | Tone | The feel of the current mood (great, good, ok or bad), from the mood table in §8. It changes the pet's ears and tail and the training odds. |
-| Care panel | Everything except the header and the room: needs, action buttons, status line, pet profile and footer. |
+| Care panel | Everything except the header, the room and the status line: needs, action buttons, pet profile and footer. On portrait phones it is split into two tabs, Care (needs and actions) and Profile (the pet profile and footer), NP-UI-13. |
+| Sheet | A panel that slides up over the app, like an iOS sheet, with a title and "Done" (NP-UI-14). The profile's Diary, Tricks, Memories and Fur color open in sheets. |
 | Overlay | An invisible button that sits over a 3D object (pet, ball, mess) so it can be clicked, focused and read by screen readers (NP-3D-04). |
 | Installed | Running as an app added to the home screen or desktop, not in a browser tab (§6). |
 | Status line | `#status`. Announces what just happened; clears itself 5 s after the last message. |
@@ -82,7 +83,7 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 | NP-PLAT-01 | Runs as static files (HTML, CSS, ES modules). No build step. The only runtime dependency is Three.js (r187), vendored as one file in `vendor/` with its license; no CDN and no network requests besides the page's own files. | Serving the repo root with any static server works; the Network tab shows only same-origin requests. |
 | NP-PLAT-02 | Works in current Chrome, Safari, Firefox and Edge, desktop and mobile, with WebGL. Without WebGL, see NP-3D-05. | Smoke test (§21) passes in each. |
 | NP-PLAT-03 🤖 | No errors or warnings in the console during normal use. | Console is clean through the full smoke test. |
-| NP-PLAT-04 🤖 | Responsive from 320 px to desktop widths, with no horizontal scrolling. Below 420 px wide, the needs list is one column and the action buttons are 3 per row. Landscape screens 600 px or wider use the side-by-side layout (NP-PWA-08). | At 320, 375 and 1280 px, `scrollWidth <= innerWidth`; layout as stated. |
+| NP-PLAT-04 🤖 | Responsive from 320 px to desktop widths, with no horizontal scrolling. On portrait phones (NP-UI-13) the action buttons are 3 per row and the needs list is two columns, or one column below 360 px wide; other screens below 420 px wide have one column of needs and 3 buttons per row. Landscape screens 600 px or wider use the side-by-side layout (NP-PWA-08). | At 320, 375 and 1280 px, `scrollWidth <= innerWidth`; layout as stated. |
 | NP-PLAT-05 | If `localStorage` is unavailable (private mode, quota), the pet still works for the visit; saving fails silently. | With storage throwing, the page loads and plays with no uncaught errors. |
 | NP-PLAT-06 | Animations are smooth (driven by `requestAnimationFrame`); a backgrounded tab does not cause jumps larger than 0.1 s of movement per frame when it returns. | Switch tabs for 1 min and return: the pet doesn't teleport across the room. |
 | NP-PLAT-07 | Needs update once per second while open. | Watch a bar for 60 s: it moves in small steps, about once a second. |
@@ -92,18 +93,20 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-UI-01 | Header shows the brand (paw icon, "Net Pet"), the editable pet name, life stage and age, bond hearts and title, and on the right the Install / Full screen button (when shown, NP-PWA-06) and the mood chip. | All present on load. |
+| NP-UI-01 | Header shows the brand (paw icon, "Net Pet"), the editable pet name, life stage and age, bond hearts and title, and on the right the Install / Full screen button (when shown, NP-PWA-06) and the mood chip. On portrait phones (NP-UI-13) the header is a nav bar: no brand line, a translucent bar over the top safe area, the Install / Full screen button shows only its icon, and a long mood label is cut short with "…". | All present on load. At 390×844 the nav bar has no brand line and an icon-only button. |
 | NP-UI-02 | The room (NP-3D-01) shows a window (sky depends on time of day), picture frame, door, floor, rug, bed, lamp, toy basket, food bowl, water bowl, ball, messes (if any) and the pet. | All present. |
 | NP-UI-03 🤖 | Needs card shows 7 rows in this order: Food, Water, Love, Fun, Energy, Clean, Potty, each with an icon and a bar. | Order and labels match. |
 | NP-UI-04 🤖 | Action row has 9 buttons in this order: Feed, Water, Treat, Play, Walk, Bath, Train, Lights off, Clean. | Order and labels match. |
-| NP-UI-05 | Status line sits below the action buttons. | Present; empty when nothing has happened for 5 s. |
-| NP-UI-06 | A collapsible "Pet profile" section (closed by default) holds Personality, Diary, Fur color, Tricks, Memories and "Adopt a new pet…". | Closed on load; opens on click. |
-| NP-UI-07 | Footer reads "Your pet lives in this browser and keeps living while you're away. Come back and visit!" | Text matches. |
+| NP-UI-05 | Status line sits right below the room, so it's seen whichever tab is open (NP-UI-13). In landscape it is under the room, at the bottom of the left side. | Present; empty when nothing has happened for 5 s. |
+| NP-UI-06 | "Pet profile" is a grouped list in the style of iOS settings. First a group of 4 rows, each with an icon and a chevron, that open sheets (NP-UI-14): Diary; Tricks, showing "N of 6 learned"; Memories; Fur color, showing the pet's face in its fur color and the color's name ("Peach"). Then the Personality group (NP-PROF-06), shown in the list, and "Adopt a new pet…" (NP-PROF-04) as a red row on its own. Replaces the collapsible section of v1.9. | On a new pet: rows Diary, Tricks "0 of 6 learned", Memories, Fur color "Peach"; each opens its sheet. |
+| NP-UI-07 | Footer, at the end of the pet profile, reads "Your pet lives in this browser and keeps living while you're away. Come back and visit!" | Text matches. |
 | NP-UI-08 🤖 | The header reads the life stage (NP-GROW-01), then the age: "Puppy · Born today" on day 0, then "1 day old", "N days old" (whole days since adoption), e.g. "Young · 5 days old". Each part wraps as a whole, never in the middle. | New pet: "Puppy · Born today". Set `born` back 1 and 5 days: "Puppy · 1 day old", "Young · 5 days old". |
 | NP-UI-09 | Need bars: width equals the rounded value in %. Below 25 the row is styled as low (warning), 25–54 as mid, 55+ normal. | Set a need to 20, 40, 80: row gets `low`, `mid`, neither. |
 | NP-UI-10 | Food and water bowls show how full they are (0–3 portions): the food mound and the water level shrink, and an empty bowl looks empty. | Bowl contents shrink as the pet eats. |
 | NP-UI-11 | The pet's speech bubble floats above the pet wherever it is, and stays inside the stage near the left and right edges. | Pet near the left wall or the door: bubble isn't clipped. |
-| NP-UI-12 🤖 | Net Pet has its own icon set (`js/icons.js`), drawn in one style: inline SVG on a 24-unit grid, rounded ink outlines, the app's pastel fills. Every icon in the app is one of these: the brand, action buttons, need rows, bond hearts, the mood chip (the pet's own face, in its fur color, with an expression for each mood), the install button, the profile (traits, tricks), the walk banner, the install help and the particles over the pet. No emoji are used anywhere in the interface, including speech-bubble lines. Without WebGL, a mess is drawn with the same set's mess icon. | Load the page, feed and pet: every button, need, particle and the mood chip use an icon from the set; no file of the app contains an emoji. |
+| NP-UI-13 🤖 | Portrait phones (portrait, under 600 px wide) get an iOS-style app shell: one screen that never scrolls, with the nav bar (NP-UI-01), the room, the status line, the selected tab's content (which scrolls on its own and keeps its place when you switch) and a tab bar at the bottom, over the home-indicator safe area. The tab bar has two tabs, each an icon and a label: "Care" (a heart), with the action buttons first and the needs below them, and "Profile" (the pet's face in its fur color), with the pet profile (NP-UI-06) and footer. The selected tab is pink with a colored icon; the other is gray. The app always opens on Care. The tabs are a tab list: Tab reaches the selected one, and ←/→, Home and End move between them. Everywhere else (landscape, tablets in portrait, desktop) there is no tab bar and both show together, as before. | At 390×844 and 320×568: the tab bar shows, the page doesn't scroll, the room and the Care tab are on screen and Profile isn't. At 390×844 all 9 action buttons are on screen without scrolling. Tap Profile: the profile shows instead; ← goes back to Care. At 1280×800: no tab bar; needs and profile both show. |
+| NP-UI-14 🤖 | Sheets: Diary (NP-PROF-05), Tricks (NP-PROF-02), Memories (NP-PROF-03) and Fur color (NP-PROF-01) each open in a sheet with the title in the middle and "Done" on the right. On portrait phones a sheet slides up from the bottom edge, full width, with a grabber, up to 88% of the screen tall; elsewhere it's a card in the middle, up to 80% tall. Its content scrolls inside it. It closes with Done, Escape, a tap outside it, or a swipe down on its title bar: past 80 px, or a quick flick (over 0.5 px per ms and 20 px); a shorter, slower drag snaps it back. Closing slides it back down. While it's open the rest of the app is dimmed and can't be used, and focus starts on Done and goes back to the row that opened it. The "Add to Home Screen" help (NP-PWA-09) is a sheet too. | Open Tricks: the sheet shows, focus is in it. Done, Escape and a tap above it each close it, and focus is back on the row. Swipe it down slowly 30 px: it stays; 160 px: it closes. Flick it down 60 px in 64 ms: it closes. |
+| NP-UI-12 🤖 | Net Pet has its own icon set (`js/icons.js`), drawn in one style: inline SVG on a 24-unit grid, rounded ink outlines, the app's pastel fills. Every icon in the app is one of these: the brand, action buttons, need rows, bond hearts, the mood chip (the pet's own face, in its fur color, with an expression for each mood), the install button, the tab bar, the profile (rows, traits, tricks), the walk banner, the install help and the particles over the pet. No emoji are used anywhere in the interface, including speech-bubble lines. Without WebGL, a mess is drawn with the same set's mess icon. | Load the page, feed and pet: every button, need, particle and the mood chip use an icon from the set; no file of the app contains an emoji. |
 
 ## 5. The 3D room
 
@@ -131,9 +134,9 @@ Net Pet is a Progressive Web App: it can be installed to the home screen or desk
 | NP-PWA-05 🤖 | iOS: an Apple touch icon, `apple-mobile-web-app-capable`, the "default" status bar style (dark clock and battery on the app's cream color, so they stay readable), and `viewport-fit=cover`, so "Add to Home Screen" opens as an app with no Safari bars, edge to edge in landscape. | Add to Home Screen on an iPhone: opens with the icon and no Safari bars; the clock and battery are readable. |
 | NP-PWA-06 🤖 | In a browser tab, the header shows one button next to the mood chip: "Install" with the download icon when the browser offers installing (it opens the browser's install prompt), otherwise "Full screen" with the full-screen icon where the browser supports it (toggles full screen; the button becomes "Exit" with the exit icon). On iPhone and iPad, where no browser offers either, the button is "Install" with the phone icon and opens the help in NP-PWA-09. Otherwise no button shows. | Chrome desktop: Install shows. After installing, or in a browser without install support, Full screen shows and works. |
 | NP-PWA-07 🤖 | When running as an installed app, the button is hidden and the page fills the screen (`100dvh`). Installed or in a tab, the app feels native: no text selection or long-press callouts (except in the name field), no browser menu on a long press in the room, no pull-to-refresh or rubber-band scrolling, no double-tap zoom. | Install and launch: no browser UI, nothing selectable by long-press, no bounce. |
-| NP-PWA-08 🤖 | Layout fits any screen and respects the notch and home-indicator safe areas on every side. Portrait: the room on top, care below (page scrolls). Landscape at 600 px or wider (tablets, desktops, and phones on their side, including small ones): the app fills exactly one screen with no page scroll; the room fills the left side at full height and the care panel (needs, actions, status, profile) is on the right and scrolls on its own. On short landscape screens (500 px tall or less) the header is compact (no brand line, smaller name and chips) so the room gets the height. | At 1280×800, 1180×820, 844×390, 750×342 and 667×375: room beside the panel, nothing off screen, page doesn't scroll. At 390×844: portrait layout. |
-| NP-PWA-09 🤖 | iPhone and iPad (any browser, not installed): "Install" (NP-PWA-06) opens a sheet, "Add Net Pet to your Home Screen", with the steps (Share, or the ••• menu, then Add to Home Screen, then Add) and why it's worth it: full screen, offline, and the pet's save is kept. "Got it" closes it. | On an iPhone in Safari, tap Install: the sheet shows the steps; Got it closes it. Follow them: Net Pet is on the Home Screen. |
-| NP-PWA-10 🤖 | Touch-friendly: stroking the pet with a finger pets it (NP-INT-PET-01) instead of scrolling the page; every button and the profile toggle is at least 44 × 44 px; the name field's keyboard capitalizes words and shows "Done", which finishes renaming and closes the keyboard. The app asks the browser to keep its save even when storage runs low. | On a phone: stroke the pet up and down (it's petted, the page doesn't move); rename the pet and tap Done. |
+| NP-PWA-08 🤖 | Layout fits any screen and respects the notch and home-indicator safe areas on every side. Portrait phones: the app shell of NP-UI-13, one screen with no page scroll. Other portrait screens: the room on top, care below (page scrolls). Landscape at 600 px or wider (tablets, desktops, and phones on their side, including small ones): the app fills exactly one screen with no page scroll; the room fills the left side at full height and the care panel (needs, actions, profile) is on the right and scrolls on its own, with the status line under the room. On short landscape screens (500 px tall or less) the header is compact (no brand line, smaller name and chips) so the room gets the height. | At 1280×800, 1180×820, 844×390, 750×342 and 667×375: room beside the panel, nothing off screen, page doesn't scroll. At 390×844 and 320×568: the phone shell (NP-UI-13), nothing off screen, page doesn't scroll. |
+| NP-PWA-09 🤖 | iPhone and iPad (any browser, not installed): "Install" (NP-PWA-06) opens a sheet, "Add Net Pet to your Home Screen", with the steps (Share, or the ••• menu, then Add to Home Screen, then Add) and why it's worth it: full screen, offline, and the pet's save is kept. "Got it" closes it. It is a sheet (NP-UI-14), so a swipe down, Escape or a tap outside closes it too. | On an iPhone in Safari, tap Install: the sheet shows the steps; Got it closes it. Follow them: Net Pet is on the Home Screen. |
+| NP-PWA-10 🤖 | Touch-friendly: stroking the pet with a finger pets it (NP-INT-PET-01) instead of scrolling the page; every button (including the tabs, the profile rows, "Done" and the fur color swatches) is at least 44 × 44 px; a finger drag on a sheet's title bar moves the sheet, not the page; the name field's keyboard capitalizes words and shows "Done", which finishes renaming and closes the keyboard. The app asks the browser to keep its save even when storage runs low. | On a phone: stroke the pet up and down (it's petted, the page doesn't move); rename the pet and tap Done. |
 
 ## 7. Needs
 
@@ -469,11 +472,11 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-A11Y-01 | Every control can be reached and used by keyboard: the pet (Tab, Enter/Space), name field, ball, messes, action buttons, profile toggle, swatches, Adopt. | Play a full session without a mouse. |
+| NP-A11Y-01 | Every control can be reached and used by keyboard: the pet (Tab, Enter/Space), name field, ball, messes, action buttons, tabs (←/→, NP-UI-13), profile rows, sheets (Done, Escape), swatches, Adopt. | Play a full session without a mouse. |
 | NP-A11Y-02 | Status line and mood chip are live regions, so screen readers announce changes. | `#status` has `role="status"`; both have `aria-live="polite"`. |
 | NP-A11Y-03 | Each need bar is a progress bar with a label, min 0, max 100 and the current value. | Inspect the bars. |
 | NP-A11Y-04 | Decorative elements (room furniture, particles, icons) are hidden from screen readers. | Accessibility tree shows only meaningful items. |
-| NP-A11Y-05 | With "reduce motion" on, the pet doesn't breathe, bob, wiggle or flop its ears, the tail doesn't wag, jumps are small, a thrown, flicked or dropped ball flies straight and fast with no bounces or rolling, a held ball doesn't bob, and particles fade faster. Walking still moves the legs so you can see it's moving. | Emulate `prefers-reduced-motion: reduce`. |
+| NP-A11Y-05 | With "reduce motion" on, the pet doesn't breathe, bob, wiggle or flop its ears, the tail doesn't wag, jumps are small, a thrown, flicked or dropped ball flies straight and fast with no bounces or rolling, a held ball doesn't bob, particles fade faster, and sheets fade in and out instead of sliding (NP-UI-14). Walking still moves the legs so you can see it's moving. | Emulate `prefers-reduced-motion: reduce`. |
 | NP-A11Y-06 | Buttons that can't be used are actually disabled (not just styled). | Clean with no messes, any button during a walk. |
 
 ## 19. Deployment
@@ -533,21 +536,21 @@ localStorage.setItem("netpet:v1", JSON.stringify(s));
 To fake the time of day, use the browser's sensor or clock override (Chrome DevTools has none built in; Playwright's `page.clock` works). To force a training result, stub `Math.random` in the console.
 
 ### Smoke test (every change, about 10 minutes)
-Run `npm test` first. Then, by hand, at desktop (1280×800), phone portrait (390×844) and phone landscape (844×390) with the console open. Pass = all steps behave as stated and the console has no errors or warnings.
+Run `npm test` first. Then, by hand, at desktop (1280×800), phone portrait (390×844, with touch) and phone landscape (844×390) with the console open. Pass = all steps behave as stated and the console has no errors or warnings.
 
-1. Clear storage and load: first-visit greeting (NP-GREET-01), layout complete (NP-UI-01 to 07).
+1. Clear storage and load: first-visit greeting (NP-GREET-01), layout complete (NP-UI-01 to 07). On the phone size: the nav bar, room, status, Care tab and tab bar fit one screen; switch to Profile and back (NP-UI-13).
 2. Press each of Feed, Water, Treat, Play: NP-ACT-FEED-01/03, WATER-01, TREAT-01, PLAY-01/02. Pick up the ball and put it down, then flick it (with a finger on the phone sizes): NP-ACT-PLAY-04 to 06.
 3. Walk: buttons lock for the walk and unlock after (NP-ACT-WALK-02 to 04).
 4. Bath, then Train 3 times: NP-ACT-BATH-02, NP-TRAIN-02.
 5. Lights off, then on: NP-LIGHT-01/02.
 6. Tap the pet, stroke it, press Enter on it: NP-INT-PET-01.
 7. Click the floor: NP-INT-ROOM-01.
-8. Rename, change color, reload: both kept (NP-INT-NAME-01, NP-PROF-01).
+8. Rename, change color (Profile → Fur color sheet), reload: both kept (NP-INT-NAME-01, NP-PROF-01).
 9. Set 36 h away with potty 5 (see above), load: greeting with accident, messes on floor; Clean removes them (NP-GREET-03, NP-AWAY-05, NP-ACT-CLEAN-02). The pet tells you about the accident and stays close to you for a while (NP-GREET-05, NP-MEM-05).
-10. Open Pet profile: two traits, "Favorite thing" and "Expects you", and the diary has today's events from steps 2–9 (NP-PROF-05/06). Set up a usual time (see above) and 2 h away: the pet greets you from the door with "I knew you'd come now!" (NP-MEM-08).
+10. Open the Pet profile (the Profile tab on a phone) and each of its sheets; close them with Done, a tap outside and, on the phone, a swipe down (NP-UI-06, NP-UI-14). Two traits, "Favorite thing" and "Expects you", and the diary has today's events from steps 2–9 (NP-PROF-05/06). Set up a usual time (see above) and 2 h away: the pet greets you from the door with "I knew you'd come now!" (NP-MEM-08).
 11. Set `born` back 20 days and `stage` to "young" (see above), load: the pet is bigger than a new puppy, celebrates growing up, and the header reads "Adult · 20 days old" (NP-GROW-01/02/05). Every icon is from the app's own set, with no emoji anywhere (NP-UI-12).
 12. Set the save to bad JSON and load: fresh pet, no errors (NP-SAVE-04).
-13. No horizontal scrolling (NP-PLAT-04); in landscape the page doesn't scroll and the care panel scrolls on its own (NP-PWA-08).
+13. No horizontal scrolling (NP-PLAT-04); on the phone portrait size and in landscape the page doesn't scroll, and the tab content or care panel scrolls on its own (NP-PWA-08).
 14. Look at the room: everything in NP-3D-01 is there, shaded, with soft shadows; the pet faces you when idle and walks around the floor (NP-3D-06).
 15. Install (Chrome or Edge) or Add to Home Screen (iPhone, using the steps behind Install, NP-PWA-09): opens full screen with the pet icon (NP-PWA-05/07). Turn on airplane mode and reopen: it still works (NP-PWA-04).
 16. Compare with the reference screenshots in `docs/media/` for anything that looks off.
@@ -568,6 +571,7 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 | Care actions, interactions, greetings, rendering of panels (§4, §10, §11, §17) | `js/main.js` |
 | 3D room, lighting, camera (§5) | `js/room3d.js` |
 | 3D pet, poses, ball, messes, overlays, speech, particles (§5) | `js/pet-view.js` |
+| Tab bar and sheets (NP-UI-13/14) | `js/nav.js` |
 | Installable app (§6) | `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icons/` |
 | Layout and styles (§4, §6) | `index.html`, `style.css` |
 | Deployment and CI (§19) | `.github/workflows/` |
@@ -576,6 +580,12 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.10**: on a phone, Net Pet looks and moves like an iOS app.
+- Added: on portrait phones, the app is one screen that never scrolls: a nav bar, the room, the status line and a tab bar with two tabs, Care (the action buttons, then the needs) and Profile. Before, it was a long page, and the buttons were below the room, off screen (NP-UI-13, NP-PWA-08).
+- Changed: the pet profile is a grouped list like iOS settings instead of a collapsible section, and Diary, Tricks, Memories and Fur color open in sheets that slide up and can be swiped away (NP-UI-06, new NP-UI-14). The rows show how many tricks are learned and the fur color. Wide screens get the same list and sheets, but no tab bar.
+- Changed: the status line sits right under the room on every screen, so it's seen from either tab (NP-UI-05). On phones, the header drops the brand line and the Install / Full screen button shows only its icon (NP-UI-01). The "Add to Home Screen" help is a sheet too (NP-PWA-09).
+- Changed to fit: the glossary, NP-UI-07/12, NP-PLAT-04, NP-PWA-10 (44 px targets now cover the tabs, rows, Done and swatches), NP-A11Y-01 (tabs and sheets by keyboard), NP-A11Y-05 (sheets fade with reduced motion), and smoke steps 1, 8, 10 and 13.
 
 **v1.9.1**: faster checks on GitHub, and the deploy waits for QA. No app behavior changed.
 - Changed: the automated QA is split in two. The app's logic, the docs checks and the marker check moved to a new fast suite that runs in Node without a browser in about a second (`tests/fast.mjs`); it runs on every push and pull request. The full browser suite now runs on pull requests and before each deploy, not on every push (NP-DEP-03, §21).

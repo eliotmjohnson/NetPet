@@ -26,7 +26,7 @@
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <main class="app">
+    <main class="app" data-tab="care">
       <header class="top">
         <div class="identity">
           <p class="brand"><span data-icon="paw"></span> Net Pet</p>
@@ -67,73 +67,82 @@
         <div id="away-banner" class="away-banner" hidden>Out on a walk <span data-icon="tree"></span></div>
       </section>
 
-      <div class="care">
-        <section id="needs" class="card needs" aria-label="Needs"></section>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
 
-        <section class="actions" aria-label="Take care of your pet">
-          <button data-action="feed">
-            <span class="e" data-icon="food"></span
-            ><span class="t">Feed</span>
-          </button>
-          <button data-action="water">
-            <span class="e" data-icon="water"></span
-            ><span class="t">Water</span>
-          </button>
-          <button data-action="treat">
-            <span class="e" data-icon="treat"></span
-            ><span class="t">Treat</span>
-          </button>
-          <button data-action="play">
-            <span class="e" data-icon="ball"></span
-            ><span class="t">Play</span>
-          </button>
-          <button data-action="walk">
-            <span class="e" data-icon="tree"></span
-            ><span class="t">Walk</span>
-          </button>
-          <button data-action="bath">
-            <span class="e" data-icon="bath"></span
-            ><span class="t">Bath</span>
-          </button>
-          <button data-action="train">
-            <span class="e" data-icon="cap"></span
-            ><span class="t">Train</span>
-          </button>
-          <button data-action="lights">
-            <span class="e" id="lights-icon" data-icon="moon"></span
-            ><span class="t">Lights off</span>
-          </button>
-          <button data-action="clean">
-            <span class="e" data-icon="broom"></span
-            ><span class="t">Clean</span>
-          </button>
+      <div class="care">
+        <section id="tab-care" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-care">
+          <section id="needs" class="card needs" aria-label="Needs"></section>
+
+          <section class="actions" aria-label="Take care of your pet">
+            <button data-action="feed">
+              <span class="e" data-icon="food"></span
+              ><span class="t">Feed</span>
+            </button>
+            <button data-action="water">
+              <span class="e" data-icon="water"></span
+              ><span class="t">Water</span>
+            </button>
+            <button data-action="treat">
+              <span class="e" data-icon="treat"></span
+              ><span class="t">Treat</span>
+            </button>
+            <button data-action="play">
+              <span class="e" data-icon="ball"></span
+              ><span class="t">Play</span>
+            </button>
+            <button data-action="walk">
+              <span class="e" data-icon="tree"></span
+              ><span class="t">Walk</span>
+            </button>
+            <button data-action="bath">
+              <span class="e" data-icon="bath"></span
+              ><span class="t">Bath</span>
+            </button>
+            <button data-action="train">
+              <span class="e" data-icon="cap"></span
+              ><span class="t">Train</span>
+            </button>
+            <button data-action="lights">
+              <span class="e" id="lights-icon" data-icon="moon"></span
+              ><span class="t">Lights off</span>
+            </button>
+            <button data-action="clean">
+              <span class="e" data-icon="broom"></span
+              ><span class="t">Clean</span>
+            </button>
+          </section>
         </section>
 
-        <p id="status" class="status" role="status" aria-live="polite"></p>
-
-        <details class="card more">
-          <summary>Pet profile</summary>
-          <h2>Personality</h2>
-          <ul id="traits" class="traits"></ul>
-          <dl id="about" class="stats about"></dl>
-          <h2>Diary</h2>
-          <div id="diary" class="diary"></div>
-          <h2>Fur color</h2>
-          <div id="swatches" class="swatches"></div>
-          <h2>Tricks</h2>
-          <ul id="trick-list" class="tricks"></ul>
-          <h2>Memories</h2>
-          <dl id="stat-list" class="stats"></dl>
-          <button id="adopt" class="adopt">Adopt a new pet…</button>
-        </details>
-
-        <footer class="foot">
-          Your pet lives in this browser and keeps living while you're away. Come
-          back and visit!
-        </footer>
+        <section id="tab-profile" class="tab-panel profile" role="tabpanel" aria-labelledby="tab-btn-profile">
+          <h2 class="list-title">Pet profile</h2>
+          <div class="group">
+            <button class="row" data-sheet="sheet-diary"><span class="row-icon" data-icon="book"></span><span class="row-label">Diary</span></button>
+            <button class="row" data-sheet="sheet-tricks"><span class="row-icon" data-icon="cap"></span><span class="row-label">Tricks</span><span id="tricks-summary" class="row-value"></span></button>
+            <button class="row" data-sheet="sheet-memories"><span class="row-icon" data-icon="star"></span><span class="row-label">Memories</span></button>
+            <button class="row" data-sheet="sheet-color"><span id="color-icon" class="row-icon"></span><span class="row-label">Fur color</span><span id="color-summary" class="row-value"></span></button>
+          </div>
+          <h3 class="group-head">Personality</h3>
+          <div class="group">
+            <ul id="traits" class="traits"></ul>
+            <dl id="about" class="about"></dl>
+          </div>
+          <div class="group">
+            <button id="adopt" class="row danger">Adopt a new pet…</button>
+          </div>
+          <footer class="foot">
+            Your pet lives in this browser and keeps living while you're away. Come
+            back and visit!
+          </footer>
+        </section>
       </div>
+
+      <nav class="tabbar" role="tablist" aria-label="Sections">
+        <button id="tab-btn-care" role="tab" data-tab="care" aria-controls="tab-care" aria-selected="true"><span data-icon="heart"></span><span>Care</span></button>
+        <button id="tab-btn-profile" role="tab" data-tab="profile" aria-controls="tab-profile" aria-selected="false" tabindex="-1"><span id="tab-face"></span><span>Profile</span></button>
+      </nav>
     </main>
     <dialog id="ios-install" class="sheet" aria-labelledby="ios-install-title">
+      <span class="grabber" aria-hidden="true"></span>
       <h2 id="ios-install-title">Add Net Pet to your Home Screen</h2>
       <ol>
         <li>Tap the <strong>Share</strong> button <span aria-hidden="true">(a square with an arrow, <span data-icon="share"></span>)</span>. On some iPhones it's in the <strong>•••</strong> menu.</li>
@@ -142,6 +151,38 @@
       </ol>
       <p>Then open Net Pet from your Home Screen: it runs full screen, works offline, and keeps your pet's save safe.</p>
       <form method="dialog"><button class="sheet-close">Got it</button></form>
+    </dialog>
+    <dialog id="sheet-diary" class="sheet" aria-labelledby="sheet-diary-title">
+      <header class="sheet-head">
+        <span class="grabber" aria-hidden="true"></span>
+        <h2 id="sheet-diary-title">Diary</h2>
+        <button class="sheet-done" type="button">Done</button>
+      </header>
+      <div class="sheet-body"><div id="diary" class="diary"></div></div>
+    </dialog>
+    <dialog id="sheet-tricks" class="sheet" aria-labelledby="sheet-tricks-title">
+      <header class="sheet-head">
+        <span class="grabber" aria-hidden="true"></span>
+        <h2 id="sheet-tricks-title">Tricks</h2>
+        <button class="sheet-done" type="button">Done</button>
+      </header>
+      <div class="sheet-body"><ul id="trick-list" class="tricks"></ul></div>
+    </dialog>
+    <dialog id="sheet-memories" class="sheet" aria-labelledby="sheet-memories-title">
+      <header class="sheet-head">
+        <span class="grabber" aria-hidden="true"></span>
+        <h2 id="sheet-memories-title">Memories</h2>
+        <button class="sheet-done" type="button">Done</button>
+      </header>
+      <div class="sheet-body"><dl id="stat-list" class="stats"></dl></div>
+    </dialog>
+    <dialog id="sheet-color" class="sheet" aria-labelledby="sheet-color-title">
+      <header class="sheet-head">
+        <span class="grabber" aria-hidden="true"></span>
+        <h2 id="sheet-color-title">Fur color</h2>
+        <button class="sheet-done" type="button">Done</button>
+      </header>
+      <div class="sheet-body"><div id="swatches" class="swatches"></div></div>
     </dialog>
   </body>
 </html>

@@ -177,8 +177,10 @@ function check(id, ok, detail = "") {
     check("NP-ACT-CLEAN-02 Clean removes all messes", (await p.locator("#messes .mess").count()) === 0);
 
     /* ---------- profile ---------- */
-    await p.locator("details.more summary").click();
+    await p.locator('[data-sheet="sheet-memories"]').click();
     const memories = await p.locator("#stat-list dt").allInnerTexts();
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(400); // the sheet slides away; until then the rest of the app can't be used
     check("NP-PROF-03 memories list", memories.join(",") ===
       "Meals served,Water refills,Treats,Pets,Fetches,Walks,Baths,Training sessions,Tricks shown off,Accidents", memories.join(","));
     await p.locator(".pet-name").fill("Biscuit");
@@ -246,8 +248,10 @@ function check(id, ok, detail = "") {
     await btn(p, "feed").click();
     s = await saved(p);
     check("NP-MEM-01 feeding is remembered", s.mind.moments[0]?.k === "feed" && Object.values(s.mind.days).some((d) => d.feed === 1));
-    await p.locator("details.more summary").click();
+    await p.locator('[data-sheet="sheet-diary"]').click();
     const diaryText = await p.locator("#diary").innerText();
+    await p.keyboard.press("Escape");
+    await p.waitForTimeout(400);
     check("NP-PROF-05 the diary shows what happened today", diaryText.startsWith("Today") && diaryText.includes("You filled my food bowl."), diaryText);
     const traitNames = await p.locator("#traits b").allInnerTexts();
     const about = await p.locator("#about").innerText();
@@ -498,9 +502,12 @@ function check(id, ok, detail = "") {
       stroked = (await saved(p)).stats.pets - petsAtStart;
       if (stroked >= 1 || (await p.evaluate(() => window.__petDown))) break;
     }
+    await p.locator("#tab-btn-profile").tap();
+    await p.locator('[data-sheet="sheet-color"]').tap();
+    await p.waitForTimeout(400);
     const touch = await p.evaluate(() => {
       const name = document.getElementById("pet-name");
-      const small = [...document.querySelectorAll(".app button, .app summary, .swatch")]
+      const small = [...document.querySelectorAll(".app button, .sheet button")]
         .filter((el) => el.offsetParent && !el.closest(".stage"))
         .filter((el) => { const r = el.getBoundingClientRect(); return r.height < 44 || r.width < 44; })
         .map((el) => el.id || el.className || el.tagName);
@@ -512,6 +519,9 @@ function check(id, ok, detail = "") {
     });
     check("NP-PWA-10 a finger stroke on the pet pets it instead of scrolling", stroked >= 1, `pets +${stroked}`);
     check("NP-PWA-10 touch targets are at least 44 px", touch.small.length === 0, touch.small.join(", "));
+    await p.locator("#sheet-color .sheet-done").tap();
+    await p.locator("#tab-btn-care").tap();
+    await p.waitForTimeout(400);
     // Flick the ball up the screen with a finger, toward the back wall: the held ball is stopped at the wall,
     // and headless frames are slow, so this also covers flicks measured from the pointer and on the events' clock.
     const bb = await p.locator("#ball").boundingBox();
@@ -527,6 +537,125 @@ function check(id, ok, detail = "") {
     check("NP-PWA-10 name keyboard and long-press behave like an app", touch.keyboard && touch.callout);
     await p.context().close();
 
+    /* ---------- portrait phones: the app shell, tab bar and sheets ---------- */
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      p = await newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
+      await p.goto(`${BASE}/`);
+      await p.waitForTimeout(600);
+      const shell = () =>
+        p.evaluate(() => {
+          const rect = (el) => (typeof el === "string" ? document.querySelector(el) : el).getBoundingClientRect();
+          const page = document.documentElement;
+          const tb = rect(".tabbar");
+          const shown = (id) => getComputedStyle(document.getElementById(id)).visibility === "visible";
+          const onScreen = (el) => { const r = rect(el); return r.top >= 0 && r.bottom <= tb.top + 1; };
+          // The longest mood label still fits in the nav bar, cut short if it must be (NP-UI-01).
+          const label = document.querySelector("#mood span");
+          const was = label.textContent;
+          label.textContent = "Over the moon";
+          const chipFits = rect("#mood").right <= innerWidth + 1 && rect(".app-button").right <= innerWidth + 1;
+          label.textContent = was;
+          return {
+            chipFits,
+            noPageScroll: page.scrollHeight <= innerHeight + 1,
+            overflow: page.scrollWidth > innerWidth,
+            stage: onScreen("#stage"),
+            tabbar: tb.height >= 44 && tb.bottom <= innerHeight + 1,
+            care: shown("tab-care"),
+            profile: shown("tab-profile"),
+            buttons: [...document.querySelectorAll("[data-action]")].filter(onScreen).length,
+            selected: document.querySelector('[role="tab"][aria-selected="true"]')?.dataset.tab,
+            focused: document.activeElement?.dataset?.tab,
+          };
+        });
+      let sh = await shell();
+      check(
+        `NP-PWA-08 portrait phone ${w}x${h}: one screen with the nav bar, room, care tab and tab bar, nothing off screen`,
+        sh.chipFits && sh.noPageScroll && !sh.overflow && sh.stage && sh.tabbar && sh.care && !sh.profile && sh.selected === "care",
+        JSON.stringify(sh),
+      );
+      if (w === 390) check("NP-UI-13 on a phone the 9 action buttons are on screen without scrolling", sh.buttons === 9, `${sh.buttons} on screen`);
+      await p.locator("#tab-btn-profile").tap();
+      const toProfile = await shell();
+      await p.keyboard.press("ArrowLeft");
+      const back = await shell();
+      check(
+        `NP-UI-13 ${w}x${h}: the tabs switch between Care and Profile, by touch and with the arrow keys`,
+        toProfile.profile && !toProfile.care && toProfile.selected === "profile" && back.care && !back.profile && back.selected === "care" && back.focused === "care",
+        JSON.stringify({ toProfile, back }),
+      );
+      if (w !== 390) {
+        await p.context().close();
+        continue;
+      }
+      // Sheets: open from a row; Done, Escape, the backdrop and a swipe down close them; a short drag doesn't.
+      await p.locator("#tab-btn-profile").tap();
+      const row = p.locator('[data-sheet="sheet-tricks"]');
+      const sheetState = () =>
+        p.evaluate(() => {
+          const d = document.getElementById("sheet-tricks");
+          return { open: d.open, focusInside: d.contains(document.activeElement), focusOnRow: document.activeElement?.dataset?.sheet === "sheet-tricks" };
+        });
+      const results = {};
+      await row.tap();
+      await p.waitForTimeout(400);
+      results.opened = await sheetState();
+      await p.locator("#sheet-tricks .sheet-done").tap();
+      await p.waitForTimeout(400);
+      results.done = await sheetState();
+      await row.focus();
+      await p.keyboard.press("Enter");
+      await p.waitForTimeout(400);
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
+      results.escape = await sheetState();
+      await row.tap();
+      await p.waitForTimeout(400);
+      await p.touchscreen.tap(w / 2, 20); // the backdrop, above the sheet
+      await p.waitForTimeout(400);
+      results.backdrop = await sheetState();
+      check(
+        "NP-UI-14 a profile row opens its sheet; Done, Escape and the backdrop close it, and focus returns to the row",
+        results.opened.open && results.opened.focusInside && !results.done.open && results.done.focusOnRow && !results.escape.open && results.escape.focusOnRow && !results.backdrop.open,
+        JSON.stringify(results),
+      );
+      const cdp = await p.context().newCDPSession(p);
+      const swipe = async (dy) => {
+        const hb = await p.locator("#sheet-tricks .sheet-head h2").boundingBox();
+        const x = hb.x + hb.width / 2, y = hb.y + hb.height / 2;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+        for (let i = 1; i <= 10; i++) {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / 10 }] });
+          await p.waitForTimeout(40); // slow: only the distance can close it, not the speed
+        }
+        await p.waitForTimeout(150);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await p.waitForTimeout(500);
+        return p.evaluate(() => document.getElementById("sheet-tricks").open);
+      };
+      await row.tap();
+      await p.waitForTimeout(400);
+      const afterShort = await swipe(30);
+      const afterLong = await swipe(160);
+      // A quick 60 px flick closes it too. The touches carry their own times, 16 ms apart like a real finger,
+      // so a slow machine delivering them late doesn't make the flick look slow.
+      await row.tap();
+      await p.waitForTimeout(400);
+      const hb = await p.locator("#sheet-tricks .sheet-head h2").boundingBox();
+      const fx = hb.x + hb.width / 2, fy = hb.y + hb.height / 2, t0 = Date.now() / 1000;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx, y: fy }], timestamp: t0 });
+      for (let i = 1; i <= 3; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx, y: fy + 20 * i }], timestamp: t0 + 0.016 * i });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: t0 + 0.064 });
+      await p.waitForTimeout(500);
+      const afterFlick = await p.evaluate(() => document.getElementById("sheet-tricks").open);
+      check(
+        "NP-UI-14 swiping a sheet down 160 px or flicking it 60 px closes it; a slow 30 px drag snaps back",
+        afterShort && !afterLong && !afterFlick,
+        JSON.stringify({ afterShort, afterLong, afterFlick }),
+      );
+      await p.context().close();
+    }
+
     for (const [w, h, name] of [[1280, 800, "desktop"], [1180, 820, "tablet landscape"], [844, 390, "phone landscape"], [750, 342, "iPhone 13 landscape"], [667, 375, "small phone landscape"]]) {
       p = await newPage({ viewport: { width: w, height: h } });
       await p.goto(`${BASE}/`);
@@ -535,9 +664,15 @@ function check(id, ok, detail = "") {
         const st = document.getElementById("stage").getBoundingClientRect();
         const nd = document.getElementById("needs").getBoundingClientRect();
         const page = document.documentElement;
-        return { side: nd.left >= st.right - 1, overflow: page.scrollWidth > innerWidth, fits: st.bottom <= innerHeight + 1, noPageScroll: page.scrollHeight <= innerHeight + 1 };
+        const pr = document.getElementById("tab-profile").getBoundingClientRect();
+        return {
+          side: nd.left >= st.right - 1, overflow: page.scrollWidth > innerWidth, fits: st.bottom <= innerHeight + 1, noPageScroll: page.scrollHeight <= innerHeight + 1,
+          noTabs: getComputedStyle(document.querySelector(".tabbar")).display === "none",
+          both: pr.height > 0 && getComputedStyle(document.getElementById("tab-profile")).visibility === "visible" && nd.height > 0,
+        };
       });
       check(`NP-PWA-08 ${name} ${w}x${h}: one screen, room beside the care panel`, lay.side && lay.fits && lay.noPageScroll && !lay.overflow, JSON.stringify(lay));
+      if (name === "desktop") check("NP-UI-13 wide screens have no tab bar and show care and profile together", lay.noTabs && lay.both, JSON.stringify(lay));
       await p.context().close();
     }
 

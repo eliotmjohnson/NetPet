@@ -66,6 +66,8 @@ const PATHS = {
     <rect x="5" y="14.5" width="3" height="5.5" rx="1" transform="rotate(30 6.5 17.2)" fill="${GREEN}"/>
     <path d="M14 16.5c1.5 0 1.5 2 3 2s1.5-2 3-2" stroke="${LAVENDER}" stroke-width="2"/>`,
   zzz: `<g stroke="#9f8fd6" stroke-width="2.2"><path d="M3.5 11h5l-5 6h5"/><path d="M12 5h4l-4 5h4"/><path d="M17.5 13h3.5l-3.5 4.5h3.5"/></g>`,
+  book: `<path d="M12 6.5C10 5 7.5 4.5 4 4.8v13.5c3.5-.3 6 .2 8 1.7 2-1.5 4.5-2 8-1.7V4.8c-3.5-.3-6 .2-8 1.7z" fill="${LAVENDER}"/>
+    <path d="M12 6.5V20"/><path d="M6.5 8.5c1.5-.1 2.8.2 3.8.7M6.5 11.5c1.5-.1 2.8.2 3.8.7" stroke-width="1.3"/>`,
   check: `<circle cx="12" cy="12" r="9" fill="${GREEN}"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8" stroke-width="2.2"/>`,
   poop: solid(
     `<ellipse cx="12" cy="18" rx="8" ry="3.2"/><ellipse cx="12" cy="13.6" rx="6" ry="2.9"/><ellipse cx="12" cy="9.6" rx="4" ry="2.5"/>

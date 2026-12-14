@@ -12,6 +12,7 @@ import {
 import { PetView, PLACES } from "./pet-view.js";
 import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
 import { setupPwa } from "./pwa.js";
+import { setupTabs, setupSheets } from "./nav.js";
 import { icon, moodFace } from "./icons.js";
 import { stageOf, nextStage, looks } from "./growth.js";
 import {
@@ -254,6 +255,10 @@ function renderMind() {
 
 function renderDetails() {
   renderMind();
+  // The profile list's row values (NP-UI-06).
+  setHtml("tricks-summary", `${state.learned.length} of ${TRICKS.length} learned`);
+  const colorName = COLORS[state.color] ? state.color : "peach";
+  setHtml("color-summary", `${colorName[0].toUpperCase()}${colorName.slice(1)}`);
   const list = $("trick-list");
   list.innerHTML = TRICKS.map((t) => {
     const learned = state.learned.includes(t.id);
@@ -1009,7 +1014,12 @@ function greet(expected) {
 
 function boot() {
   for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML = icon(el.dataset.icon);
+  // The pet's own face, in its fur color, for the Profile tab and the Fur color row.
+  $("tab-face").innerHTML = moodFace("content");
+  $("color-icon").innerHTML = moodFace("happy");
   setupPwa($("app-button"));
+  setupTabs(document.querySelector(".app"));
+  setupSheets();
   buildNeeds();
   buildSettings();
   setupPointer();
