@@ -865,9 +865,9 @@ button:focus-visible {
   animation: sheet-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
+/* No dimming behind a sheet for now (NP-UI-14): the backdrop is clear, but still catches a tap to close. */
 .sheet::backdrop {
-  background: rgba(60, 30, 40, 0.35);
-  animation: fade-in 0.3s;
+  background: transparent;
 }
 
 .sheet.dragging {
@@ -880,10 +880,6 @@ button:focus-visible {
 
 .sheet.closing {
   animation: sheet-out 0.22s ease-in forwards;
-}
-
-.sheet.closing::backdrop {
-  animation: fade-out 0.22s forwards;
 }
 
 @keyframes sheet-in {
@@ -1349,6 +1345,7 @@ button:focus-visible {
     margin: auto 0 0;
     padding-bottom: max(18px, env(safe-area-inset-bottom));
     border-radius: 22px 22px 0 0;
+    box-shadow: 0 -6px 30px rgba(120, 60, 80, 0.22); /* sets it apart, with nothing dimmed behind it */
   }
   @keyframes sheet-in {
     from {

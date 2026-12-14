@@ -1025,9 +1025,12 @@ function boot() {
   buildSettings();
   setupPointer();
   for (const btn of document.querySelectorAll("[data-action]")) {
-    btn.addEventListener("click", () => {
+    btn.addEventListener("click", (e) => {
       actions[btn.dataset.action]();
       persist();
+      // A tapped care action lowers the care sheet, so you see the pet do it (NP-UI-15). From the
+      // keyboard (detail 0) it stays put, so the focused button doesn't slide out of view.
+      if (e.detail > 0) careSheet.lower();
     });
   }
   const nameInput = $("pet-name");

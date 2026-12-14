@@ -659,6 +659,19 @@ function check(id, ok, detail = "") {
           afterRoom === "peek" && afterFocus.detent !== "peek" && afterFocus.buttons === 9,
           JSON.stringify({ afterRoom, afterFocus: afterFocus.detent }),
         );
+        // A care action from the keyboard leaves the sheet where it is; a tapped one lowers it to peek.
+        await p.locator('[data-action="water"]').focus();
+        await p.keyboard.press("Enter");
+        await p.waitForTimeout(450);
+        const afterKeyAction = await detent();
+        await p.locator('[data-action="water"]').tap();
+        await p.waitForTimeout(450);
+        const afterTapAction = await detent();
+        check(
+          "NP-UI-15 a tapped care action lowers the sheet to peek; one from the keyboard leaves it",
+          afterKeyAction === afterFocus.detent && afterTapAction === "peek",
+          JSON.stringify({ before: afterFocus.detent, afterKeyAction, afterTapAction }),
+        );
         await p.locator("#tab-btn-care").focus();
       }
       await p.locator("#tab-btn-profile").tap();
