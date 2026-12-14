@@ -1,12 +1,12 @@
-# 🐾 Net Pet
+# Net Pet
 
 Your very own tiny square pet that lives in your browser.
 
-Net Pet is a little dog-like square who lives in a cozy 3D room and needs food, water, love, play, sleep, baths, and walks. They wander around their room on their own, nap when they're tired, beg at an empty bowl, bring you the ball, sulk when ignored, and get the zoomies when they're happy. Every pet has its own personality, remembers what you did together (they even dream about it and keep a diary), and learns when you usually visit. Their progress (needs, bond, learned tricks, stats) is saved in your browser's `localStorage`, and time keeps passing while you're away.
+Net Pet is a little dog-like square who lives in a cozy 3D room and needs food, water, love, play, sleep, baths, and walks. They wander around their room on their own, nap when they're tired, beg at an empty bowl, bring you the ball, sulk when ignored, and get the zoomies when they're happy. Every pet has its own personality, remembers what you did together (they even dream about it and keep a diary), learns when you usually visit, and grows up: from a tiny puppy with big ears to a grown-up, and one day a gray-muzzled senior. Their progress (needs, bond, learned tricks, stats) is saved in your browser's `localStorage`, and time keeps passing while you're away.
 
 ## Installing
 
-Net Pet is an installable app that runs full screen and works offline. In Chrome or Edge, use the **Install** button in the header (or the install icon in the address bar). On iPhone or iPad, tap **📲 Install** in the header for the steps (**Share → Add to Home Screen**). Installing is worth it on iOS: Safari can clear a website's data after a week without a visit, but not a Home Screen app's. On Android, use **Install app** from the browser menu.
+Net Pet is an installable app that runs full screen and works offline. In Chrome or Edge, use the **Install** button in the header (or the install icon in the address bar). On iPhone or iPad, tap **Install** in the header for the steps (**Share → Add to Home Screen**). Installing is worth it on iOS: Safari can clear a website's data after a week without a visit, but not a Home Screen app's. On Android, use **Install app** from the browser menu.
 
 ## Playing
 
@@ -45,6 +45,8 @@ Plain HTML, CSS, and JavaScript modules. No build step. The only runtime library
 | `js/state.js` | Saving and loading `localStorage` (`netpet:v1`), offline catch-up (up to 3 days) |
 | `js/brain.js` | Autonomous behavior: picks what to do next based on needs, mood, personality, and time of day |
 | `js/mind.js` | The pet's inner life: personality traits, memories and dreams, favorite thing, your visiting routine, and the diary |
+| `js/growth.js` | Growing up: life stages from the pet's age, how it looks and behaves at each |
+| `js/icons.js` | Net Pet's own icon set (inline SVG) and the pet's mood faces |
 | `js/pet-view.js` | The 3D pet, its poses and movement, the ball, messes, speech bubbles and particles |
 | `js/room3d.js` | The 3D room (Three.js): floor, walls, furniture, lighting, camera |
 | `js/pwa.js` | Service worker registration, Install and full-screen button |

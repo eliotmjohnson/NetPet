@@ -1,3 +1,5 @@
+import { bladderFor } from "./growth.js";
+
 export const NEEDS = [
   "hunger",
   "thirst",
@@ -9,13 +11,13 @@ export const NEEDS = [
 ];
 
 export const NEED_META = {
-  hunger: { label: "Food", icon: "🍖" },
-  thirst: { label: "Water", icon: "💧" },
-  love: { label: "Love", icon: "💗" },
-  fun: { label: "Fun", icon: "🎾" },
-  energy: { label: "Energy", icon: "⚡" },
-  hygiene: { label: "Clean", icon: "🫧" },
-  bladder: { label: "Potty", icon: "🌳" },
+  hunger: { label: "Food", icon: "food" },
+  thirst: { label: "Water", icon: "water" },
+  love: { label: "Love", icon: "heart" },
+  fun: { label: "Fun", icon: "ball" },
+  energy: { label: "Energy", icon: "bolt" },
+  hygiene: { label: "Clean", icon: "bubbles" },
+  bladder: { label: "Potty", icon: "tree" },
 };
 
 /** Points lost per real minute while awake. */
@@ -60,8 +62,11 @@ export function clampNeeds(s) {
   for (const k of NEEDS) s.needs[k] = clamp(Number(s.needs[k]) || 0);
 }
 
-/** Advance needs by `minutes` (scaled by `rate`). Mutates state; returns a list of event names. */
-export function decay(s, minutes, rate = 1) {
+/**
+ * Advance needs by `minutes` (scaled by `rate`). Mutates state; returns a list of event names.
+ * `now` is the moment being simulated, for the pet's age (puppies need the potty sooner, NP-GROW-03).
+ */
+export function decay(s, minutes, rate = 1, now = Date.now()) {
   if (!(minutes > 0)) return [];
   const m = minutes * rate;
   const n = s.needs;
@@ -73,7 +78,7 @@ export function decay(s, minutes, rate = 1) {
   n.fun -= DECAY.fun * m * slow;
   n.energy += s.asleep ? 1.5 * m : -DECAY.energy * m;
   n.hygiene -= (DECAY.hygiene + 0.12 * s.messes.length) * m;
-  n.bladder -= DECAY.bladder * m * slow;
+  n.bladder -= DECAY.bladder * bladderFor(s.born, now) * m * slow;
   if (n.bladder <= 0) {
     n.bladder = 75;
     n.hygiene -= 12;
@@ -90,20 +95,21 @@ export function decay(s, minutes, rate = 1) {
   return events;
 }
 
+/** Moods; the mood chip shows the pet's face with each one's expression (moodFace in icons.js). */
 const MOODS = {
-  asleep: { label: "Sleeping", emoji: "😴", tone: "ok" },
-  tummy: { label: "Tummy ache", emoji: "🤢", tone: "bad" },
-  hungry: { label: "Hungry", emoji: "🍖", tone: "bad" },
-  thirsty: { label: "Thirsty", emoji: "💧", tone: "bad" },
-  potty: { label: "Needs to go out", emoji: "🌳", tone: "bad" },
-  sleepy: { label: "Sleepy", emoji: "🥱", tone: "ok" },
-  lonely: { label: "Lonely", emoji: "🥺", tone: "bad" },
-  bored: { label: "Bored", emoji: "😐", tone: "ok" },
-  stinky: { label: "Stinky", emoji: "🦨", tone: "ok" },
-  ecstatic: { label: "Over the moon", emoji: "🤩", tone: "great" },
-  happy: { label: "Happy", emoji: "😊", tone: "good" },
-  content: { label: "Content", emoji: "🙂", tone: "good" },
-  sad: { label: "Sad", emoji: "😢", tone: "bad" },
+  asleep: { label: "Sleeping", tone: "ok" },
+  tummy: { label: "Tummy ache", tone: "bad" },
+  hungry: { label: "Hungry", tone: "bad" },
+  thirsty: { label: "Thirsty", tone: "bad" },
+  potty: { label: "Needs to go out", tone: "bad" },
+  sleepy: { label: "Sleepy", tone: "ok" },
+  lonely: { label: "Lonely", tone: "bad" },
+  bored: { label: "Bored", tone: "ok" },
+  stinky: { label: "Stinky", tone: "ok" },
+  ecstatic: { label: "Over the moon", tone: "great" },
+  happy: { label: "Happy", tone: "good" },
+  content: { label: "Content", tone: "good" },
+  sad: { label: "Sad", tone: "bad" },
 };
 
 const URGENT = [

@@ -288,7 +288,7 @@ function check(id, ok, detail = "") {
 
       const d = mk(["sleepy", "foodie"]);
       M.remember(d, "fetch", null, noon - 60 * MIN);
-      r.dream = M.dream(d, noon)?.emoji === "🎾" && M.dream(d, noon + DAY) === null;
+      r.dream = M.dream(d, noon)?.icon === "ball" && M.dream(d, noon + DAY) === null;
 
       const f = mk(["sleepy", "foodie"]);
       for (let i = 0; i < 2; i++) M.remember(f, "walk", null, noon);
@@ -335,9 +335,58 @@ function check(id, ok, detail = "") {
     const about = await p.locator("#about").innerText();
     check(
       "NP-PROF-06 the profile shows personality, favorite thing and routine",
-      traitNames.length === 2 && traitNames.every((n) => s.mind.traits.includes(n.toLowerCase())) && about.includes("Favorite thing") && about.includes("Still learning your routine"),
+      traitNames.length === 2 && traitNames.every((n) => s.mind.traits.includes(n.toLowerCase())) && about.includes("Favorite thing") &&
+        about.includes("Still learning your routine") && about.includes("Puppy · Young in 3 days"),
       `${traitNames} | ${about}`,
     );
+
+    /* ---------- growing up ---------- */
+    const grow = await p.evaluate(async () => {
+      const G = await import("/js/growth.js");
+      const { decay } = await import("/js/needs.js");
+      const D = 86400000, now = Date.now();
+      const born = (days) => now - days * D;
+      const r = {};
+      r.stages = [0, 2.9, 3, 13.9, 14, 89.9, 90, 400].map((d) => G.stageOf(born(d), now).id).join() ===
+        "puppy,puppy,young,young,adult,adult,senior,senior";
+      r.next = G.nextStage(born(1.5), now).stage.id === "young" && G.nextStage(born(1.5), now).inDays === 2 && G.nextStage(born(95), now) === null;
+      const l = (d) => G.looks(born(d), now);
+      const near = (a, b) => Math.abs(a - b) < 1e-9;
+      r.looks = near(l(0).size, 0.72) && near(l(7).size, 0.86) && near(l(14).size, 1) && near(l(50).size, 1) &&
+        near(l(0).ears, 1.25) && near(l(0).eyes, 1.2) && near(l(14).ears, 1) && near(l(14).eyes, 1) &&
+        l(89).gray === 0 && near(l(105).gray, 0.5) && l(200).gray === 1 && l(NaN).size === 0.72;
+      const at = (d) => ({ born: born(d) });
+      r.weights = G.stageWeight(at(1), "zoomies", now) === 1.5 && G.stageWeight(at(1), "tumble", now) === 1 &&
+        G.stageWeight(at(5), "tumble", now) === 0 && G.stageWeight(at(30), "nap", now) === 1 &&
+        G.stageWeight(at(100), "nap", now) === 1.5 && G.stageWeight(at(100), "zoomies", now) === 0.4 &&
+        G.speedFor(born(100), now) === 0.8 && G.speedFor(born(30), now) === 1;
+      const drop = (d) => {
+        const s = { born: born(d), asleep: false, messes: [], stats: { accidents: 0 }, needs: { hunger: 50, thirst: 50, love: 50, fun: 50, energy: 50, hygiene: 50, bladder: 90 } };
+        decay(s, 10, 1, now);
+        return 90 - s.needs.bladder;
+      };
+      r.bladder = near(drop(1) / drop(30), 1.25) && near(drop(30), 3.2);
+      return r;
+    });
+    check("NP-GROW-01 life stage comes from age", grow.stages && grow.next, JSON.stringify(grow));
+    check("NP-GROW-02 the pet grows gradually and grays as a senior", grow.looks, JSON.stringify(grow));
+    check("NP-GROW-03 puppies and seniors behave their age", grow.weights && grow.bladder, JSON.stringify(grow));
+    check("NP-UI-08 the header shows life stage and age", (await p.locator("#age").innerText()) === "Puppy · Born today");
+    await withSave(p, "s.born -= 5 * 864e5; s.stage = 'puppy'; s.asleep = false; s.lightsOff = false;");
+    await p.waitForFunction(() => /grew up/.test(document.getElementById("status").textContent), null, { timeout: 15000 }).catch(() => {});
+    const grewStatus = await status(p);
+    s = await saved(p);
+    check(
+      "NP-GROW-05 reaching a new stage is celebrated once and goes in the diary",
+      grewStatus === `${s.name} grew up! ${s.name} is a young pup now.` && s.stage === "young" && Object.values(s.mind.days).some((d) => d.grew === "young") &&
+        (await p.locator("#age").innerText()) === "Young · 5 days old",
+      `"${grewStatus}" stage=${s.stage}`,
+    );
+    await withSave(p, "s.born -= 30 * 864e5; delete s.stage; s.asleep = false;");
+    await p.waitForTimeout(3000);
+    s = await saved(p);
+    check("NP-GROW-05 a pet from before v1.9 doesn't celebrate stages it already had", s.stage === "adult" && !/grew up/.test(await status(p)));
+    await withSave(p, "s.born = Date.now(); s.stage = 'puppy';");
 
     await withSave(p, "s.lastSeen -= 8 * 3600e3; s.needs.love = 90; s.mind.clingyUntil = 0;");
     s = await saved(p);
@@ -607,6 +656,37 @@ function check(id, ok, detail = "") {
       await p.waitForTimeout(400);
       const overflow = await p.evaluate(() => document.documentElement.scrollWidth > innerWidth);
       check(`NP-PLAT-04 no horizontal scroll at ${width}px`, !overflow);
+      await p.context().close();
+    }
+
+    /* ---------- our own icons, no emoji ---------- */
+    {
+      const pictographic = /\p{Extended_Pictographic}/u;
+      const files = ["index.html", "style.css", ...fs.readdirSync(path.join(ROOT, "js")).map((f) => `js/${f}`)];
+      const found = [];
+      for (const f of files)
+        fs.readFileSync(path.join(ROOT, f), "utf8").split("\n").forEach((line, i) => {
+          if (pictographic.test(line)) found.push(`${f}:${i + 1}`);
+        });
+      p = await newPage();
+      await p.goto(`${BASE}/`);
+      await p.waitForTimeout(800);
+      await btn(p, "feed").click();
+      await p.locator("#pet").click();
+      await p.waitForTimeout(300);
+      const ui = await p.evaluate(() => ({
+        buttons: [...document.querySelectorAll("[data-action] .e")].every((e) => e.querySelector("svg.icon")),
+        needs: document.querySelectorAll(".need-icon svg.icon").length,
+        face: !!document.querySelector("#mood svg.face"),
+        hearts: document.querySelectorAll("#bond svg.icon").length,
+        particles: [...document.querySelectorAll(".particle")].every((e) => e.querySelector("svg.icon")),
+        brand: !!document.querySelector(".brand svg.icon"),
+      }));
+      check(
+        "NP-UI-12 every icon is one of our own, and no emoji are used anywhere",
+        !found.length && ui.buttons && ui.needs === 7 && ui.face && ui.hearts === 5 && ui.particles && ui.brand,
+        `${found.join(", ")} ${JSON.stringify(ui)}`,
+      );
       await p.context().close();
     }
 

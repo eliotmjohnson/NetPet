@@ -1,7 +1,7 @@
 // Net Pet service worker: keeps the whole app on the device so it opens instantly and works offline.
 // Strategy: answer from the cache right away, and refresh the cache from the network in the background,
 // so a new version arrives on the next launch. Bump VERSION when the list of files changes.
-const VERSION = "netpet-v1.8.0";
+const VERSION = "netpet-v1.9.0";
 const SHELL = [
   "./",
   "index.html",
@@ -15,6 +15,8 @@ const SHELL = [
   "js/room3d.js",
   "js/pwa.js",
   "js/mind.js",
+  "js/growth.js",
+  "js/icons.js",
   "vendor/three.module.min.js",
   "icons/icon-192.png",
   "icons/icon-512.png",

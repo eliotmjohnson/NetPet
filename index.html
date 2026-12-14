@@ -29,7 +29,7 @@
     <main class="app">
       <header class="top">
         <div class="identity">
-          <p class="brand">🐾 Net Pet</p>
+          <p class="brand"><span data-icon="paw"></span> Net Pet</p>
           <input
             id="pet-name"
             class="pet-name"
@@ -64,7 +64,7 @@
           <div id="bubble" class="bubble" aria-hidden="true"></div>
         </div>
         <div id="particles" aria-hidden="true"></div>
-        <div id="away-banner" class="away-banner" hidden>Out on a walk 🌳</div>
+        <div id="away-banner" class="away-banner" hidden>Out on a walk <span data-icon="tree"></span></div>
       </section>
 
       <div class="care">
@@ -72,39 +72,39 @@
 
         <section class="actions" aria-label="Take care of your pet">
           <button data-action="feed">
-            <span class="e" aria-hidden="true">🍖</span
+            <span class="e" data-icon="food"></span
             ><span class="t">Feed</span>
           </button>
           <button data-action="water">
-            <span class="e" aria-hidden="true">💧</span
+            <span class="e" data-icon="water"></span
             ><span class="t">Water</span>
           </button>
           <button data-action="treat">
-            <span class="e" aria-hidden="true">🦴</span
+            <span class="e" data-icon="treat"></span
             ><span class="t">Treat</span>
           </button>
           <button data-action="play">
-            <span class="e" aria-hidden="true">🎾</span
+            <span class="e" data-icon="ball"></span
             ><span class="t">Play</span>
           </button>
           <button data-action="walk">
-            <span class="e" aria-hidden="true">🌳</span
+            <span class="e" data-icon="tree"></span
             ><span class="t">Walk</span>
           </button>
           <button data-action="bath">
-            <span class="e" aria-hidden="true">🛁</span
+            <span class="e" data-icon="bath"></span
             ><span class="t">Bath</span>
           </button>
           <button data-action="train">
-            <span class="e" aria-hidden="true">🎓</span
+            <span class="e" data-icon="cap"></span
             ><span class="t">Train</span>
           </button>
           <button data-action="lights">
-            <span class="e" aria-hidden="true">🌙</span
+            <span class="e" id="lights-icon" data-icon="moon"></span
             ><span class="t">Lights off</span>
           </button>
           <button data-action="clean">
-            <span class="e" aria-hidden="true">🧹</span
+            <span class="e" data-icon="broom"></span
             ><span class="t">Clean</span>
           </button>
         </section>
@@ -136,7 +136,7 @@
     <dialog id="ios-install" class="sheet" aria-labelledby="ios-install-title">
       <h2 id="ios-install-title">Add Net Pet to your Home Screen</h2>
       <ol>
-        <li>Tap the <strong>Share</strong> button <span aria-hidden="true">(a square with an arrow ⬆️)</span>. On some iPhones it's in the <strong>•••</strong> menu.</li>
+        <li>Tap the <strong>Share</strong> button <span aria-hidden="true">(a square with an arrow, <span data-icon="share"></span>)</span>. On some iPhones it's in the <strong>•••</strong> menu.</li>
         <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
         <li>Tap <strong>Add</strong>.</li>
       </ol>

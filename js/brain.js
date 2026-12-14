@@ -1,6 +1,7 @@
 import { mood, TRICKS } from "./needs.js";
 import { messZ } from "./pet-view.js";
 import { traitWeight, hasTrait, thoughtChance, traitLine, reminisce, dream, askForFavorite } from "./mind.js";
+import { stageOf, stageWeight, speedFor } from "./growth.js";
 
 const CANCEL = Symbol("cancel");
 const SLEEP_BEHAVIORS = new Set(["sleep", "nap"]);
@@ -53,9 +54,10 @@ const THOUGHTS = {
 export const thought = (s) => pick(THOUGHTS[mood(s).key] || THOUGHTS.content);
 
 /**
- * What an idle pet thinks out loud (NP-MEM-02, NP-PERS-03, NP-MEM-06): unless its mood is bad, sometimes
- * something that just happened; when happy, sometimes something in character; when bored, sometimes a
- * request for its favorite thing; otherwise a thought that matches its mood.
+ * What an idle pet thinks out loud (NP-MEM-02, NP-PERS-03, NP-GROW-04, NP-MEM-06): unless its mood is bad,
+ * sometimes something that just happened; when happy, sometimes something in character; unless its mood
+ * is bad, sometimes something about its age; when bored, sometimes a request for its favorite thing;
+ * otherwise a thought that matches its mood.
  */
 export function idleThought(s) {
   const m = mood(s);
@@ -64,6 +66,7 @@ export function idleThought(s) {
     if (r) return r;
   }
   if ((m.tone === "great" || m.tone === "good") && Math.random() < 0.3) return traitLine(s);
+  if (m.tone !== "bad" && Math.random() < 0.2) return pick(stageOf(s.born).lines);
   if (m.key === "bored" && Math.random() < 0.5) {
     const ask = askForFavorite(s);
     if (ask) return ask;
@@ -149,7 +152,8 @@ export class Brain {
       walkTo: async (x, run = false, z) => {
         check();
         view.setPose("idle");
-        view.moveTo(x, run ? 44 : 18, z);
+        // Seniors take it slower (NP-GROW-03).
+        view.moveTo(x, (run ? 44 : 18) * speedFor(this.ctx.state.born), z);
         while (!view.arrived()) {
           await new Promise((r) => setTimeout(r, 50));
           check();
@@ -181,6 +185,7 @@ export class Brain {
       w:
         Math.max(0, b.weight(s, this.ctx)) *
         traitWeight(s, b.name) *
+        stageWeight(s, b.name) *
         (this.recent.includes(b.name) ? 0.35 : 1),
     })).filter((o) => o.w > 0);
     let roll = Math.random() * options.reduce((sum, o) => sum + o.w, 0);
@@ -202,12 +207,12 @@ export async function sleepCycle(h, ctx) {
   h.eyes("closed");
   while (s.needs.energy < 96 || s.lightsOff) {
     await h.wait(2600);
-    h.burst("💤", 1, 10);
+    h.burst("zzz", 1, 10);
     if (Math.random() < 0.12) {
       // Half the time it dreams about something from today (NP-MEM-03).
       const d = Math.random() < 0.5 && dream(s);
       if (d) {
-        h.burst(d.emoji, 1, 10);
+        h.burst(d.icon, 1, 10);
         h.say(d.line, 2200);
         continue;
       }
@@ -314,7 +319,7 @@ export const BEHAVIORS = [
       h.wag(true);
       for (const x of [6, 92, 12, 86, 50]) {
         await h.walkTo(x, true);
-        h.burst("✨", 1);
+        h.burst("sparkle", 1);
       }
       h.change({ energy: -3, fun: 4 });
       h.pose("sit");
@@ -343,7 +348,7 @@ export const BEHAVIORS = [
         place: "food",
         need: "hunger",
         amount: 28,
-        burst: "🍖",
+        burst: "food",
         lines: ["nom nom", "*crunch crunch*", "mmm!!"],
         done: ["*happy belly*", "that was yummy!", "*licks lips*"],
       }),
@@ -358,7 +363,7 @@ export const BEHAVIORS = [
         place: "water",
         need: "thirst",
         amount: 35,
-        burst: "💧",
+        burst: "water",
         lines: ["*lap lap lap*", "*slurp*"],
         done: ["ahh, refreshing", "*drippy chin*"],
       }),
@@ -390,7 +395,7 @@ export const BEHAVIORS = [
     weight: (s) => (s.needs.bladder < 30 ? 5 + (30 - s.needs.bladder) / 3 : 0),
     run: (h, ctx) =>
       beg(h, ctx.places.door, [
-        "gotta go out! 🌳",
+        "gotta go out!",
         "*scratches at the door*",
         "walk? WALK? please?",
       ]),
@@ -475,7 +480,7 @@ export const BEHAVIORS = [
       h.pose(t.pose);
       if (t.pose === "dead") h.eyes("closed");
       await h.wait(1800);
-      h.burst("⭐", 2);
+      h.burst("star", 2);
     },
   },
   {
@@ -529,6 +534,22 @@ export const BEHAVIORS = [
     },
   },
   {
+    name: "tumble",
+    // Puppies only: stageWeight makes this 0 at any other age (NP-GROW-03).
+    weight: (s) => (s.needs.energy >= 15 ? 1 : 0),
+    run: async (h) => {
+      await h.walkTo(rand(15, 85), true);
+      h.pose("roll");
+      h.eyes("wide");
+      h.say("*trips over own paws*", 1800);
+      await h.wait(1300);
+      h.pose("sit");
+      h.eyes("happy");
+      h.say(pick(["I'm ok!", "meant to do that", "*shakes it off*"]));
+      await h.wait(1400);
+    },
+  },
+  {
     name: "followYou",
     weight: (s) => (Date.now() < s.mind.clingyUntil ? 4 : 0),
     run: async (h, ctx) => {
@@ -550,11 +571,11 @@ export const BEHAVIORS = [
       h.say(
         pick(
           love > 70
-            ? ["I like you", "hi :)", "*tilts head*", "💕"]
+            ? ["I like you", "hi :)", "*tilts head*", "*happy sigh*"]
             : ["?", "*tilts head*", "hi"],
         ),
       );
-      if (love > 70) h.burst("❤️", 1);
+      if (love > 70) h.burst("heart", 1);
       await h.wait(2500);
     },
   },

@@ -1,4 +1,5 @@
 /** Installable, full-screen app: service worker, Install button, and a full-screen toggle. */
+import { icon } from "./icons.js";
 
 /** Running as an installed app. Page full screen (the Fullscreen API) also matches
  * display-mode: fullscreen in some browsers, so that case doesn't count. */
@@ -30,20 +31,20 @@ export function setupPwa(button) {
   function show() {
     if (installEvent) {
       button.hidden = false;
-      button.textContent = "⬇️ Install";
+      button.innerHTML = `${icon("download")} Install`;
       button.setAttribute("aria-label", "Install Net Pet as an app");
       return;
     }
     if (isIOS() && !installed() && iosHelp?.showModal) {
       button.hidden = false;
-      button.textContent = "📲 Install";
+      button.innerHTML = `${icon("phone")} Install`;
       button.setAttribute("aria-label", "How to add Net Pet to your Home Screen");
       return;
     }
     if (fullscreenOk && !installed()) {
       const on = !!document.fullscreenElement;
       button.hidden = false;
-      button.textContent = on ? "↙️ Exit" : "⛶ Full screen";
+      button.innerHTML = on ? `${icon("exitFullscreen")} Exit` : `${icon("fullscreen")} Full screen`;
       button.setAttribute("aria-label", on ? "Exit full screen" : "Play full screen");
       return;
     }

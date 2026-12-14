@@ -2,6 +2,8 @@
 // what it likes best, and when it expects you (SPEC §12, "Personality and memory").
 // Pure functions over the saved state, so they can be tested on their own.
 
+import { STAGES } from "./growth.js";
+
 const DAY = 86400000;
 const MIN = 60000;
 /** Recent moments kept for thoughts and dreams. */
@@ -18,42 +20,42 @@ const PET_MOMENT_EVERY = 10 * MIN;
 export const TRAITS = {
   playful: {
     name: "Playful",
-    emoji: "🎾",
+    icon: "ball",
     blurb: "Lives for games.",
     weights: { bringBall: 2, zoomies: 1.6, chaseTail: 1.6 },
     lines: ["wanna play?", "*play bows*", "everything is a toy if you try"],
   },
   sleepy: {
     name: "Sleepy",
-    emoji: "😴",
+    icon: "moon",
     blurb: "Never says no to a nap.",
     weights: { nap: 1.6, stretch: 1.6 },
     lines: ["*yawns contentedly*", "is it nap o'clock?", "comfy floor…"],
   },
   foodie: {
     name: "Foodie",
-    emoji: "🍖",
+    icon: "food",
     blurb: "Always thinking about the next meal.",
     weights: { eat: 1.5, begFood: 1.5, sniff: 1.5 },
     lines: ["is it snack time?", "*sniffs the air for food*", "I could eat"],
   },
   cuddly: {
     name: "Cuddly",
-    emoji: "💗",
+    icon: "heart",
     blurb: "Wants to be near you.",
     weights: { seekAttention: 1.6, lookAtYou: 2 },
     lines: ["can I sit with you?", "*leans on you*", "you're warm"],
   },
   curious: {
     name: "Curious",
-    emoji: "🔍",
+    icon: "search",
     blurb: "Has to check everything out.",
     weights: { sniff: 2, window: 1.8, wander: 1.3 },
     lines: ["what's that over there?", "*investigates*", "what's behind the door?"],
   },
   chatty: {
     name: "Chatty",
-    emoji: "💬",
+    icon: "chat",
     blurb: "Always has something to say.",
     weights: { lookAtYou: 1.3 },
     lines: ["so anyway, about squirrels", "did you know I can count to… um…", "*tells you about its day*"],
@@ -64,7 +66,7 @@ const TRAIT_IDS = Object.keys(TRAITS);
 /** Things you do together that the pet can come to love most (NP-MEM-06). Pets don't count: they'd always win. */
 export const FAVORITES = {
   fetch: { label: "Playing fetch", asks: ["ball? pleeease?", "*drops a pretend ball at your feet*"] },
-  walk: { label: "Going for walks", asks: ["walk? 🥺", "*stares at the door, then at you*"] },
+  walk: { label: "Going for walks", asks: ["walk? pretty please?", "*stares at the door, then at you*"] },
   train: { label: "Learning tricks", asks: ["wanna practice tricks?", "*sits very nicely, hoping*"] },
   treat: { label: "Treats", asks: ["treat? just one?", "*looks at the treat jar*"] },
 };
@@ -80,19 +82,20 @@ const REMINISCE = {
   pet: [10, ["your hands are the best", "*still feels the pets*"]],
   learned: [60, null], // 'I know "{trick}" now!'
   alone: [30, ["don't go away so long, ok?", "I waited and waited"]],
+  grew: [60, ["did you see how big I am?", "*admires own paws*"]],
   accident: [60, ["sorry about earlier…", "*avoids looking at that spot*"]],
 };
 
 /** What the pet dreams about, from the last 24 hours (NP-MEM-03). */
 const DREAMS = {
-  walk: ["🌳", ["*runs in its sleep*… walk…", "mmm… so many smells…"]],
-  fetch: ["🎾", ["mmm… ball… get the ball…", "*paws twitch, chasing the ball*"]],
-  treat: ["🦴", ["*dreams of treats*", "mmm… one more…"]],
-  bath: ["🛁", ["nooo… not the bath… *whimper*"]],
-  feed: ["🍖", ["*chews in its sleep*"]],
-  pet: ["❤️", ["*smiles in its sleep*"]],
-  learned: ["⭐", null], // '*does a little "{trick}" in its sleep*'
-  alone: ["🚪", ["*whimpers*… come back…"]],
+  walk: ["tree", ["*runs in its sleep*… walk…", "mmm… so many smells…"]],
+  fetch: ["ball", ["mmm… ball… get the ball…", "*paws twitch, chasing the ball*"]],
+  treat: ["treat", ["*dreams of treats*", "mmm… one more…"]],
+  bath: ["bath", ["nooo… not the bath… *whimper*"]],
+  feed: ["food", ["*chews in its sleep*"]],
+  pet: ["heart", ["*smiles in its sleep*"]],
+  learned: ["star", null], // '*does a little "{trick}" in its sleep*'
+  alone: ["door", ["*whimpers*… come back…"]],
 };
 
 const pickFrom = (arr, random) => arr[Math.floor(random() * arr.length)];
@@ -161,6 +164,7 @@ export function remember(s, kind, detail, now = Date.now()) {
   const mind = s.mind;
   const day = (mind.days[dayKey(now)] ||= {});
   if (kind === "learned") day.learned = [...(day.learned || []), detail];
+  else if (kind === "grew") day.grew = detail;
   else if (kind === "alone") day.alone = Math.max(day.alone || 0, detail);
   else day[kind] = (day[kind] || 0) + 1;
   const lastPet = mind.moments.find((x) => x.k === "pet");
@@ -201,8 +205,8 @@ export function dream(s, now = Date.now(), random = Math.random) {
   const options = s.mind.moments.filter((x) => DREAMS[x.k] && now - x.t < DAY);
   if (!options.length) return null;
   const m = pickFrom(options, random);
-  const [emoji, lines] = DREAMS[m.k];
-  return { emoji, line: m.k === "learned" ? `*does a little "${m.d}" in its sleep*` : pickFrom(lines, random) };
+  const [icon, lines] = DREAMS[m.k];
+  return { icon, line: m.k === "learned" ? `*does a little "${m.d}" in its sleep*` : pickFrom(lines, random) };
 }
 
 /** The thing you do together most over the diary's days, or null (NP-MEM-06). */
@@ -272,6 +276,8 @@ export function diaryLines(day) {
   if (n("pet")) out.push(times(n("pet"), "You pet me.", "You pet me {n} times."));
   if (n("accident")) out.push(times(n("accident"), "I had an accident. Sorry.", "I had {n} accidents. Sorry."));
   if (n("clean")) out.push("You cleaned up after me.");
+  const grew = STAGES.find((x) => x.id === day.grew);
+  if (grew?.diary) out.push(grew.diary);
   return out;
 }
 

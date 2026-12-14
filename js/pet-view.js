@@ -1,4 +1,5 @@
 import { clamp } from "./needs.js";
+import { icon } from "./icons.js";
 import { Room3D, THREE, roundedBox, SPOTS, BOWLS, FLOOR, pctToX, xToPct } from "./room3d.js";
 
 /** Landmarks the brain walks to, as % across the room (left → right). */
@@ -6,6 +7,9 @@ export const PLACES = { bed: 13, window: 42, food: 66, water: 78, door: 93 };
 const OUTSIDE = 110; // any target at or past this % means "out the door"
 
 const UNIT = 0.11; // world units per % of speed
+const BASE_SCALE = 1.3; // a grown-up pet's size in the room
+const MUZZLE = new THREE.Color(0xfff0e4);
+const MUZZLE_GRAY = new THREE.Color(0xbdb8b6);
 const BALL_R = 0.16; // the ball's radius, and its height when resting on the floor
 const HAND_Y = 0.9; // how high a picked-up ball floats over the floor
 const FLICK = 4; // world units per second: a release faster than this throws, slower just drops
@@ -102,6 +106,7 @@ export class PetView {
     this.lookX = 0;
     this.lookY = 0;
     this.lift = 0;
+    this.looks = { size: 1, ears: 1, eyes: 1, gray: 0 };
 
     this.room = null;
     if (webglAvailable()) {
@@ -124,7 +129,7 @@ export class PetView {
 
   buildPet() {
     const root = new THREE.Group();
-    root.scale.setScalar(1.3);
+    root.scale.setScalar(BASE_SCALE * this.looks.size);
     this.root = root;
     // Pivot at the back hips so sitting tips the front up.
     const rig = new THREE.Group();
@@ -177,6 +182,7 @@ export class PetView {
     const snout = roundedBox(0.36, 0.22, 0.12, 0.08, 0xfff0e4);
     snout.position.set(0, 0.57, 0.04);
     face.add(snout);
+    this.snout = snout;
     const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), ink);
     nose.scale.set(1.3, 0.85, 0.8);
     nose.position.set(0, 0.64, 0.11);
@@ -233,6 +239,7 @@ export class PetView {
       }
     });
     this.room.scene.add(root);
+    this.applyLooks();
   }
 
   buildBall() {
@@ -379,6 +386,26 @@ export class PetView {
     this.darkMat.color.copy(darken(hex));
   }
 
+  /** Size and proportions for the pet's age (NP-GROW-02): see looks() in growth.js. */
+  setLooks(looks) {
+    // Growth is gradual; a thousandth is finer than anyone can see, and saves resizing every second.
+    const r = (v) => Math.round(v * 1000) / 1000;
+    looks = { size: r(looks.size), ears: r(looks.ears), eyes: r(looks.eyes), gray: r(looks.gray) };
+    const l = this.looks;
+    if (l.size === looks.size && l.ears === looks.ears && l.eyes === looks.eyes && l.gray === looks.gray) return;
+    this.looks = { ...looks };
+    this.applyLooks();
+  }
+
+  applyLooks() {
+    const l = this.looks;
+    if (!this.room) return; // the flat stand-in is sized in placeOverlays
+    this.root.scale.setScalar(BASE_SCALE * l.size);
+    for (const ear of this.ears) ear.scale.setScalar(l.ears);
+    this.eyes.scale.setScalar(l.eyes);
+    this.snout.material.color.copy(MUZZLE).lerp(MUZZLE_GRAY, l.gray);
+  }
+
   setBowls(food, water) {
     this.room?.setBowls(food, water);
   }
@@ -394,28 +421,28 @@ export class PetView {
     this.bubbleTimer = setTimeout(() => this.bubble.classList.remove("show"), ms);
   }
 
-  /** Floating emoji over the pet. */
-  burst(emoji, count = 1, spread = 24) {
-    this.burstWorld(this.pos.x, 1.3 + this.lift, this.pos.z, emoji, count, spread);
+  /** Floating icons (icons.js) over the pet. */
+  burst(name, count = 1, spread = 24) {
+    this.burstWorld(this.pos.x, 0.3 + this.looks.size + this.lift, this.pos.z, name, count, spread);
   }
 
-  /** Floating emoji over a landmark (% across the room), e.g. a bowl. */
-  burstAt(pct, emoji, count = 1, spread = 16) {
+  /** Floating icons over a landmark (% across the room), e.g. a bowl. */
+  burstAt(pct, name, count = 1, spread = 16) {
     const bowl = pct === PLACES.food ? BOWLS.food : pct === PLACES.water ? BOWLS.water : null;
     const s = bowl || this.spotFor(pct, 1);
-    this.burstWorld(s.x, 0.35, s.z, emoji, count, spread);
+    this.burstWorld(s.x, 0.35, s.z, name, count, spread);
   }
 
   burstAtMess(mess) {
-    this.burstWorld(pctToX(mess.x), 0.25, messZ(mess.id), "✨", 2, 16);
+    this.burstWorld(pctToX(mess.x), 0.25, messZ(mess.id), "sparkle", 2, 16);
   }
 
-  burstWorld(x, y, z, emoji, count, spread) {
+  burstWorld(x, y, z, name, count, spread) {
     const p = this.screen(x, y, z);
     for (let i = 0; i < count; i++) {
       const el = document.createElement("span");
       el.className = "particle";
-      el.textContent = emoji;
+      el.innerHTML = icon(name);
       el.style.left = `${p.x + (Math.random() - 0.5) * spread}px`;
       el.style.top = `${p.y + (Math.random() - 0.5) * 10}px`;
       el.style.setProperty("--dx", `${(Math.random() - 0.5) * spread * 2}px`);
@@ -919,9 +946,9 @@ export class PetView {
   /** Keep the invisible, clickable overlays (pet, ball, messes) over their 3D objects. */
   placeOverlays() {
     const ppu = this.pxPerUnit();
-    const p = this.screen(this.pos.x, 0.7 + this.lift, this.pos.z);
+    const p = this.screen(this.pos.x, 0.7 * this.looks.size + this.lift, this.pos.z);
     this.petScreen = { x: p.x, y: p.y };
-    const size = Math.max(56, ppu * 1.25);
+    const size = Math.max(56, ppu * 1.25 * this.looks.size);
     const s = this.el.style;
     s.left = `${p.x}px`;
     s.top = `${p.y}px`;

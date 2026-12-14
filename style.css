@@ -120,6 +120,12 @@ body {
   color: var(--soft);
 }
 
+/* Each part of the line wraps as a whole, never in the middle. */
+#age,
+#bond {
+  white-space: nowrap;
+}
+
 #bond {
   color: #f0708f;
   letter-spacing: 1px;
@@ -161,8 +167,28 @@ body {
   font-size: 14px;
   font-weight: 700;
   white-space: nowrap;
+  gap: 6px;
 }
 
+.mood-chip .face {
+  width: 26px;
+  height: 26px;
+}
+
+#bond .hearts {
+  display: inline-flex;
+  gap: 1px;
+  vertical-align: -0.2em;
+}
+
+#bond .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.app-button .icon {
+  margin-right: 4px;
+}
 /* ---------- room (3D, drawn on the canvas) ---------- */
 
 .stage {
@@ -294,8 +320,37 @@ body {
 }
 
 .stage.no-3d .mess::after {
-  content: "💩";
-  font-size: 24px;
+  /* The "poop" icon from js/icons.js. */
+  content: "";
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: auto;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234a3a48' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke-width='3.4'%3E%3Cellipse cx='12' cy='18' rx='8' ry='3.2'/%3E%3Cellipse cx='12' cy='13.6' rx='6' ry='2.9'/%3E%3Cellipse cx='12' cy='9.6' rx='4' ry='2.5'/%3E%3Cpath d='M10.5 8.5c0-2.6 1.4-4.2 3.6-5-.6 1.4-.4 2.6.6 3.6'/%3E%3C/g%3E%3Cg fill='%23b0805c' stroke='none'%3E%3Cellipse cx='12' cy='18' rx='8' ry='3.2'/%3E%3Cellipse cx='12' cy='13.6' rx='6' ry='2.9'/%3E%3Cellipse cx='12' cy='9.6' rx='4' ry='2.5'/%3E%3Cpath d='M10.5 8.5c0-2.6 1.4-4.2 3.6-5-.6 1.4-.4 2.6.6 3.6'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Icons (js/icons.js): sized by the text around them unless a rule below says otherwise. */
+.icon {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.2em;
+}
+
+.particle .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.brand .icon {
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.away-banner .icon {
+  vertical-align: -0.25em;
 }
 
 .away-banner {
@@ -446,6 +501,11 @@ body {
   gap: 9px 18px;
 }
 
+.need-icon .icon {
+  width: 18px;
+  height: 18px;
+}
+
 .need {
   display: grid;
   grid-template-columns: 20px 50px 1fr;
@@ -512,8 +572,13 @@ body {
 }
 
 .actions button .e {
-  font-size: 24px;
-  line-height: 1;
+  display: block;
+  height: 28px;
+}
+
+.actions button .e .icon {
+  width: 28px;
+  height: 28px;
 }
 
 .actions button:hover:not(:disabled) {
@@ -599,7 +664,7 @@ summary:focus-visible {
   background: #faf3f6;
 }
 
-.tricks li span {
+.tricks li > span:last-child {
   color: var(--soft);
   font-weight: 600;
 }
@@ -641,7 +706,7 @@ summary:focus-visible {
   background: #faf3f6;
 }
 
-.traits .trait-emoji {
+.traits .trait-icon {
   margin-right: 6px;
 }
 

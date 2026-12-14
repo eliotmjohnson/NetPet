@@ -1,5 +1,6 @@
 import { decay, clampNeeds, MAX_MESSES } from "./needs.js";
 import { newMind, normalizeMind } from "./mind.js";
+import { STAGES, stageOf } from "./growth.js";
 
 const KEY = "netpet:v1";
 const MAX_CATCH_UP_MINUTES = 3 * 24 * 60;
@@ -56,6 +57,7 @@ export function newPet() {
     tummyUntil: 0,
     ball: { x: 36, z: 1.6 },
     mind: newMind(),
+    stage: "puppy",
   };
 }
 
@@ -71,6 +73,8 @@ function merge(base, saved) {
   s.treatTimes = Array.isArray(saved.treatTimes) ? saved.treatTimes : [];
   s.ball = { ...base.ball, ...(saved.ball || {}) };
   s.mind = normalizeMind(saved.mind);
+  // A pet from before v1.9 is already the age it is: no "I grew up!" for stages it reached back then.
+  if (!STAGES.some((x) => x.id === saved.stage)) s.stage = stageOf(s.born).id;
   clampNeeds(s);
   return s;
 }
@@ -79,8 +83,9 @@ function merge(base, saved) {
  * Simulate the time the page was closed, one minute at a time. Returns what happened, for the
  * greeting: "accident", and the first time the pet "slept", "ate" or "drank" from a bowl.
  */
-export function catchUp(s, ms) {
+export function catchUp(s, ms, now = Date.now()) {
   let minutes = Math.min(ms / 60000, MAX_CATCH_UP_MINUTES);
+  let at = now - minutes * 60000; // the moment being simulated, so the pet ages on the way
   const events = [];
   const once = (e) => events.includes(e) || events.push(e);
   while (minutes > 0) {
@@ -98,7 +103,8 @@ export function catchUp(s, ms) {
       s.needs.thirst += 35;
       once("drank");
     }
-    events.push(...decay(s, step, OFFLINE_RATE));
+    at += step * 60000;
+    events.push(...decay(s, step, OFFLINE_RATE, at));
     minutes -= step;
   }
   return events;

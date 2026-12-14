@@ -12,6 +12,8 @@ import {
 import { PetView, PLACES } from "./pet-view.js";
 import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
 import { setupPwa } from "./pwa.js";
+import { icon, moodFace } from "./icons.js";
+import { stageOf, nextStage, looks } from "./growth.js";
 import {
   TRAITS,
   remember,
@@ -87,7 +89,7 @@ function buildNeeds() {
   for (const k of NEEDS) {
     const row = document.createElement("div");
     row.className = "need";
-    row.innerHTML = `<span class="need-icon" aria-hidden="true">${NEED_META[k].icon}</span>
+    row.innerHTML = `<span class="need-icon">${icon(NEED_META[k].icon)}</span>
       <span class="need-label">${NEED_META[k].label}</span>
       <div class="bar" role="progressbar" aria-label="${NEED_META[k].label}" aria-valuemin="0" aria-valuemax="100"><div class="fill"></div></div>`;
     wrap.append(row);
@@ -123,7 +125,8 @@ function renderMesses() {
 
 function formatAge() {
   const days = Math.floor((Date.now() - state.born) / 86400000);
-  return days === 0 ? "Born today" : `${days} day${days === 1 ? "" : "s"} old`;
+  const age = days > 0 ? `${days} day${days === 1 ? "" : "s"} old` : "Born today";
+  return `${stageOf(state.born).name} · ${age}`;
 }
 
 function render() {
@@ -136,9 +139,10 @@ function render() {
     r.row.classList.toggle("low", v < 25);
     r.row.classList.toggle("mid", v >= 25 && v < 55);
   }
-  $("mood").textContent = `${m.emoji} ${m.label}`;
+  setHtml("mood", `${moodFace(m.key)}<span>${m.label}</span>`);
   view.setTone(m.tone);
   view.setColor(COLORS[state.color] || COLORS.peach);
+  view.setLooks(looks(state.born));
   $("pet").setAttribute(
     "aria-label",
     `${state.name} is ${m.label.toLowerCase()}. Press to pet.`,
@@ -147,8 +151,10 @@ function render() {
   if (document.activeElement !== nameInput) nameInput.value = state.name;
   $("age").textContent = formatAge();
   const b = bondInfo(state.bond);
-  $("bond").textContent =
-    `${"♥".repeat(b.level)}${"♡".repeat(b.max - b.level)} ${b.title}`;
+  setHtml(
+    "bond",
+    `<span class="hearts">${icon("heart").repeat(b.level)}${icon("heartEmpty").repeat(b.max - b.level)}</span> ${b.title}`,
+  );
   $("bond").setAttribute(
     "aria-label",
     `Bond: ${b.title}, level ${b.level} of ${b.max}`,
@@ -162,7 +168,7 @@ function render() {
   stage.classList.toggle("night", sky === "night");
   view.setRoom({ sky, lightsOff: state.lightsOff });
   const lightsBtn = document.querySelector('[data-action="lights"]');
-  lightsBtn.querySelector(".e").textContent = state.lightsOff ? "💡" : "🌙";
+  setHtml("lights-icon", icon(state.lightsOff ? "bulb" : "moon"));
   lightsBtn.querySelector(".t").textContent = state.lightsOff
     ? "Lights on"
     : "Lights off";
@@ -188,13 +194,45 @@ function setHtml(id, html) {
   $(id).innerHTML = html;
 }
 
+/** "Puppy · Young in 2 days", or just "Senior" (NP-PROF-06). */
+function lifeStage() {
+  const next = nextStage(state.born);
+  const now = stageOf(state.born).name;
+  if (!next) return now;
+  return `${now} · ${next.stage.name} in ${next.inDays} day${next.inDays === 1 ? "" : "s"}`;
+}
+
+/**
+ * When the pet reaches a new life stage it celebrates, once, as soon as it's awake and free
+ * (NP-GROW-05). A pet that skipped stages while you were away celebrates only the one it's in now.
+ */
+function checkGrowth() {
+  const stage = stageOf(state.born);
+  // Wait for a gap between behaviors, so it never cuts off a greeting, a meal or a walk.
+  if (stage.id === state.stage || state.asleep || brain.locked || brain.current) return;
+  state.stage = stage.id;
+  remember(state, "grew", stage.id);
+  persist();
+  announce(`${state.name} grew up! ${state.name} is ${stage.id === "adult" ? "an adult" : stage.id === "young" ? "a young pup" : "a senior"} now.`);
+  brain.run("grewUp", async (h) => {
+    h.pose("jump");
+    h.wag(true);
+    h.eyes("happy");
+    h.burst("sparkle", 4, 40);
+    h.say(stage.grewUp, 3000);
+    await h.wait(2600);
+    h.pose("sit");
+    await h.wait(800);
+  });
+}
+
 /** Personality, favorite thing, routine and diary (NP-PROF-05/06). */
 function renderMind() {
   setHtml(
     "traits",
     state.mind.traits
       .map((id) => TRAITS[id])
-      .map((t) => `<li><span class="trait-emoji" aria-hidden="true">${t.emoji}</span><b>${t.name}</b> <span>${t.blurb}</span></li>`)
+      .map((t) => `<li>${icon(t.icon, "trait-icon")}<b>${t.name}</b> <span>${t.blurb}</span></li>`)
       .join(""),
   );
   const fav = favorite(state);
@@ -202,6 +240,7 @@ function renderMind() {
   setHtml(
     "about",
     `<div><dt>Favorite thing</dt><dd>${fav ? fav.label : "Still deciding"}</dd></div>` +
+      `<div><dt>Life stage</dt><dd>${lifeStage()}</dd></div>` +
       `<div><dt>Expects you</dt><dd>${hours.length ? `Around ${joinList(hours.map(formatHour))}` : "Still learning your routine"}</dd></div>`,
   );
   const days = diary(state);
@@ -219,7 +258,7 @@ function renderDetails() {
   list.innerHTML = TRICKS.map((t) => {
     const learned = state.learned.includes(t.id);
     const p = learned ? 100 : Math.round(state.tricks[t.id] || 0);
-    return `<li class="${learned ? "learned" : ""}">${learned ? "✅" : "🎓"} ${t.name}<span>${learned ? "learned" : `${p}%`}</span></li>`;
+    return `<li class="${learned ? "learned" : ""}"><span class="trick-name">${icon(learned ? "check" : "cap")} ${t.name}</span><span>${learned ? "learned" : `${p}%`}</span></li>`;
   }).join("");
   const st = state.stats;
   $("stat-list").innerHTML = [
@@ -253,7 +292,7 @@ function petPet(source) {
         pick(["zzz… five more minutes", "*snore*… mm?", "*sleepy tail thump*"]),
         2000,
       );
-      view.burst("💤");
+      view.burst("zzz");
       change({ love: 2 });
       return;
     }
@@ -272,7 +311,7 @@ function petPet(source) {
   const bond = now - lastPetBond >= PET_BOND_EVERY ? 1 : 0;
   if (bond) lastPetBond = now;
   change({ love: 6, fun: 1, bond });
-  view.burst("❤️", source === "tap" ? 2 : 1, 20);
+  view.burst("heart", source === "tap" ? 2 : 1, 20);
   announce(`You pet ${state.name}.`);
   if (petTimes.length > 9 && state.needs.energy < 45) {
     petTimes.length = 0;
@@ -321,7 +360,7 @@ function cleanMess(id) {
   announce("All clean!");
   persist();
   if (!state.asleep && !brain.locked && Math.random() < 0.6)
-    view.say(pick(["thank you… 😳", "sorry about that", "much better!"]));
+    view.say(pick(["thank you… *blushes*", "sorry about that", "much better!"]));
 }
 
 /** A walk counts once it starts: if the page is hidden or closed mid-walk, the owner still gets credit. */
@@ -345,7 +384,7 @@ const actions = {
     state.stats.feeds++;
     remember(state, "feed");
     change({ bond: 1 });
-    view.burstAt(places.food, "🍖", 2);
+    view.burstAt(places.food, "food", 2);
     announce(`You filled ${state.name}'s food bowl.`);
     if (state.needs.hunger < 75 && !state.asleep) brain.runBehavior("eat");
     else if (!state.asleep)
@@ -367,7 +406,7 @@ const actions = {
     state.stats.waters++;
     remember(state, "water");
     change({ bond: 1 });
-    view.burstAt(places.water, "💧", 2);
+    view.burstAt(places.water, "water", 2);
     announce(`You filled ${state.name}'s water bowl.`);
     if (state.needs.thirst < 75 && !state.asleep) brain.runBehavior("drink");
     else if (!state.asleep) view.say("thanks! not thirsty yet");
@@ -386,7 +425,7 @@ const actions = {
       brain.run("tummy", async (h) => {
         h.pose("sulk");
         h.eyes("half");
-        h.say("ugh… my tummy… too many treats 🤢", 3000);
+        h.say("ugh… my tummy… too many treats", 3000);
         await h.wait(3000);
       });
       return;
@@ -397,7 +436,7 @@ const actions = {
       h.say(pick(["TREAT!!", "for me?!", "*gobbles*"]));
       h.pose("jump");
       h.wag(true);
-      h.burst("🦴", 1);
+      h.burst("treat", 1);
       await h.wait(1300);
       h.pose("sit");
       h.eyes("happy");
@@ -427,8 +466,8 @@ const actions = {
         try {
           h.pose("jump");
           h.wag(true);
-          h.say("W-WALK?!?! 🐕");
-          h.burst("✨", 3);
+          h.say("W-WALK?!?!");
+          h.burst("sparkle", 3);
           await h.wait(1200);
           await h.walkTo(118, true);
           $("away-banner").hidden = false;
@@ -445,7 +484,7 @@ const actions = {
               "I smelled EVERYTHING",
             ]),
           );
-          h.burst("❤️", 3);
+          h.burst("heart", 3);
           await h.wait(1800);
         } finally {
           brain.locked = false;
@@ -469,20 +508,20 @@ const actions = {
       h.pose("bath");
       h.eyes("half");
       for (let i = 0; i < 6; i++) {
-        h.burst("🫧", 2, 30);
+        h.burst("bubbles", 2, 30);
         await h.wait(420);
       }
       h.pose("shake");
       h.eyes("closed");
       h.say("*shake shake shake*");
-      h.burst("💧", 3, 40);
+      h.burst("water", 3, 40);
       await h.wait(1200);
       state.stats.baths++;
       remember(state, "bath");
       h.change({ hygiene: 100, fun: -6, love: 3, bond: 1 });
       h.pose("sit");
       h.eyes("happy");
-      h.say("…I do feel fluffy ✨");
+      h.say("…I do feel fluffy");
       await h.wait(1500);
     });
   },
@@ -549,12 +588,12 @@ const actions = {
         state.learned.push(next.id);
         remember(state, "learned", next.name);
         h.change({ bond: 4, love: 4 });
-        h.say(`I learned "${next.name}"!! 🎓`, 3000);
-        h.burst("🎉", 3, 40);
+        h.say(`I learned "${next.name}"!!`, 3000);
+        h.burst("confetti", 3, 40);
         announce(`${state.name} learned ${next.name}!`);
       } else {
         h.say(pick(["did I do it?", "like that?!", "treat??"]));
-        h.burst("⭐", 1);
+        h.burst("star", 1);
         announce(`Good job! ${next.name}: ${state.tricks[next.id]}% learned.`);
       }
       persist();
@@ -569,7 +608,7 @@ const actions = {
     announce("You cleaned up the room.");
     persist();
     if (!state.asleep)
-      view.say(pick(["thank you… 😳", "sorry about that", "much better!"]));
+      view.say(pick(["thank you… *blushes*", "sorry about that", "much better!"]));
   },
 };
 
@@ -588,7 +627,7 @@ function showOff() {
     await h.wait(1600);
     h.pose("sit");
     h.eyes("happy");
-    h.burst("⭐", 3);
+    h.burst("star", 3);
     h.change({ fun: 4, love: 2, energy: -2, bond: 1 });
     await h.wait(900);
   });
@@ -601,7 +640,7 @@ function onAccident() {
   brain.run("accident", async (h) => {
     h.pose("sulk");
     h.eyes("half");
-    h.say("oops… I couldn't hold it 😳", 3000);
+    h.say("oops… I couldn't hold it", 3000);
     await h.wait(2800);
   });
 }
@@ -624,7 +663,7 @@ function chaseBall() {
     while (view.ballMoving) await h.wait(100);
     if (Math.abs(view.ballX - view.x) > 4 || Math.abs(view.ballZ - view.z) > 0.6) await h.walkTo(view.ballX, true, view.ballZ);
     h.hold(true);
-    h.burst("✨", 2);
+    h.burst("sparkle", 2);
     await h.walkTo(pointer.x ?? 50, true, pointer.z ?? 2.4);
     h.hold(false);
     h.pose("beg");
@@ -752,7 +791,7 @@ function onStageClick(e) {
   clickTimes.push(now);
   if (brain.locked) return;
   if (state.asleep) {
-    view.burst("💤");
+    view.burst("zzz");
     announce(`${state.name} is asleep.`);
     return;
   }
@@ -873,7 +912,7 @@ document.addEventListener("visibilitychange", () => {
     h.say(
       pick(["you came back!!", "where did you go?!", "I waited right here!"]),
     );
-    h.burst("❤️", 2);
+    h.burst("heart", 2);
     await h.wait(1600);
   });
 });
@@ -899,7 +938,7 @@ function missedYou(ms) {
 
 /** What the pet tells you about its time alone, or null (NP-GREET-05). */
 function awayNews(events = []) {
-  if (events.includes("accident")) return "I had an accident… sorry 😳";
+  if (events.includes("accident")) return "I had an accident… sorry";
   if (events.includes("ate")) return "I ate from my bowl while you were gone!";
   if (events.includes("drank")) return "I drank from my water bowl!";
   if (events.includes("slept")) return "I had a big nap!";
@@ -915,8 +954,8 @@ function greet(expected) {
       await h.wait(600);
       h.pose("jump");
       h.wag(true);
-      h.say(`hi!! I'm ${state.name}! 🐾`, 3000);
-      h.burst("✨", 3);
+      h.say(`hi!! I'm ${state.name}!`, 3000);
+      h.burst("sparkle", 3);
       await h.wait(2200);
       h.pose("sit");
       h.say("tap me for pets!", 3000);
@@ -940,7 +979,7 @@ function greet(expected) {
       h.say("YOU'RE BACK!!!", 2400);
       for (const x of [30, 70, 50]) {
         await h.walkTo(x, true);
-        h.burst("❤️", 1);
+        h.burst("heart", 1);
       }
       h.pose("jump");
       h.eyes("happy");
@@ -969,6 +1008,7 @@ function greet(expected) {
 /* ---------- boot ---------- */
 
 function boot() {
+  for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML = icon(el.dataset.icon);
   setupPwa($("app-button"));
   buildNeeds();
   buildSettings();
@@ -1030,6 +1070,7 @@ function boot() {
     if (events.includes("accident")) onAccident();
     render();
     checkIdle();
+    checkGrowth();
   }, 1000);
   setInterval(persist, 5000);
   window.addEventListener("pagehide", () => {
