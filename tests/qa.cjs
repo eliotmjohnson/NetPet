@@ -263,7 +263,7 @@ function check(id, ok, detail = "") {
     );
 
     /* ---------- growing up ---------- */
-    check("NP-UI-08 the header shows life stage and age", (await p.locator("#age").innerText()) === "Puppy · Born today");
+    check("NP-UI-08 the header shows the age, without the life stage", (await p.locator("#age").innerText()) === "Born today");
     await withSave(p, "s.born -= 5 * 864e5; s.stage = 'puppy'; s.asleep = false; s.lightsOff = false;");
     await p.waitForFunction(() => /grew up/.test(document.getElementById("status").textContent), null, { timeout: 15000 }).catch(() => {});
     const grewStatus = await status(p);
@@ -271,7 +271,7 @@ function check(id, ok, detail = "") {
     check(
       "NP-GROW-05 reaching a new stage is celebrated once and goes in the diary",
       grewStatus === `${s.name} grew up! ${s.name} is a young pup now.` && s.stage === "young" && Object.values(s.mind.days).some((d) => d.grew === "young") &&
-        (await p.locator("#age").innerText()) === "Young · 5 days old",
+        (await p.locator("#age").innerText()) === "5 days old",
       `"${grewStatus}" stage=${s.stage}`,
     );
     await withSave(p, "s.born -= 30 * 864e5; delete s.stage; s.asleep = false;");
@@ -520,8 +520,10 @@ function check(id, ok, detail = "") {
     check("NP-PWA-10 a finger stroke on the pet pets it instead of scrolling", stroked >= 1, `pets +${stroked}`);
     check("NP-PWA-10 touch targets are at least 44 px", touch.small.length === 0, touch.small.join(", "));
     await p.locator("#sheet-color .sheet-done").tap();
-    await p.locator("#tab-btn-care").tap();
     await p.waitForTimeout(400);
+    await p.locator("#tab-btn-care").tap();
+    await p.locator("#tab-btn-care").tap(); // tapping the selected one again lowers the care sheet
+    await p.waitForTimeout(500);
     // Flick the ball up the screen with a finger, toward the back wall: the held ball is stopped at the wall,
     // and headless frames are slow, so this also covers flicks measured from the pointer and on the events' clock.
     const bb = await p.locator("#ball").boundingBox();
@@ -537,7 +539,7 @@ function check(id, ok, detail = "") {
     check("NP-PWA-10 name keyboard and long-press behave like an app", touch.keyboard && touch.callout);
     await p.context().close();
 
-    /* ---------- portrait phones: the app shell, tab bar and sheets ---------- */
+    /* ---------- portrait phones: the app shell, the care sheet and the profile's sheets ---------- */
     for (const [w, h] of [[390, 844], [320, 568]]) {
       p = await newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true });
       await p.goto(`${BASE}/`);
@@ -546,21 +548,30 @@ function check(id, ok, detail = "") {
         p.evaluate(() => {
           const rect = (el) => (typeof el === "string" ? document.querySelector(el) : el).getBoundingClientRect();
           const page = document.documentElement;
-          const tb = rect(".tabbar");
+          // What the care sheet shows: down to its bottom edge, less the room it keeps for the home indicator.
+          const sheet = document.getElementById("care-sheet");
+          const shownTo = rect(sheet).bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
           const shown = (id) => getComputedStyle(document.getElementById(id)).visibility === "visible";
-          const onScreen = (el) => { const r = rect(el); return r.top >= 0 && r.bottom <= tb.top + 1; };
-          // The longest mood label still fits in the nav bar, cut short if it must be (NP-UI-01).
-          const label = document.querySelector("#mood span");
+          const onScreen = (el) => { const r = rect(el); return r.top >= 0 && r.bottom <= shownTo + 1; };
+          // The mood is plain text in the header, and the longest label still fits (NP-UI-01).
+          const mood = document.getElementById("mood");
+          const label = mood.querySelector("span");
           const was = label.textContent;
           label.textContent = "Over the moon";
-          const chipFits = rect("#mood").right <= innerWidth + 1 && rect(".app-button").right <= innerWidth + 1;
+          const ms = getComputedStyle(mood);
+          const moodText = !!mood.closest(".identity") && ms.boxShadow === "none" && ms.backgroundColor === "rgba(0, 0, 0, 0)" &&
+            rect(mood).right <= innerWidth + 1 && rect(".app-button").right <= innerWidth + 1;
           label.textContent = was;
+          const nav = rect(".top");
           return {
-            chipFits,
+            moodText,
+            detent: document.getElementById("care-sheet").dataset.detent,
+            roomShare: +(rect("#stage").height / (innerHeight - nav.bottom)).toFixed(2),
+            sheetAtBottom: Math.abs(rect(sheet).bottom - innerHeight) <= 1,
+            needsShown: onScreen("#needs"),
             noPageScroll: page.scrollHeight <= innerHeight + 1,
             overflow: page.scrollWidth > innerWidth,
-            stage: onScreen("#stage"),
-            tabbar: tb.height >= 44 && tb.bottom <= innerHeight + 1,
+            stage: rect("#stage").top >= 0 && rect("#stage").bottom <= innerHeight,
             care: shown("tab-care"),
             profile: shown("tab-profile"),
             buttons: [...document.querySelectorAll("[data-action]")].filter(onScreen).length,
@@ -570,17 +581,92 @@ function check(id, ok, detail = "") {
         });
       let sh = await shell();
       check(
-        `NP-PWA-08 portrait phone ${w}x${h}: one screen with the nav bar, room, care tab and tab bar, nothing off screen`,
-        sh.chipFits && sh.noPageScroll && !sh.overflow && sh.stage && sh.tabbar && sh.care && !sh.profile && sh.selected === "care",
+        `NP-PWA-08 portrait phone ${w}x${h}: one screen with the nav bar, room and care sheet, nothing off screen`,
+        sh.moodText && sh.noPageScroll && !sh.overflow && sh.stage && sh.sheetAtBottom && sh.care && !sh.profile && sh.selected === "care",
         JSON.stringify(sh),
       );
-      if (w === 390) check("NP-UI-13 on a phone the 9 action buttons are on screen without scrolling", sh.buttons === 9, `${sh.buttons} on screen`);
+      check(
+        `NP-UI-15 ${w}x${h}: the care sheet opens at peek, with Care / Profile and the first row of buttons, and the room gets most of the screen`,
+        sh.detent === "peek" && sh.buttons === 3 && sh.roomShare >= 0.55,
+        JSON.stringify(sh),
+      );
+      if (w === 390) {
+        const detent = () => p.evaluate(() => document.getElementById("care-sheet").dataset.detent);
+        const steps = [];
+        for (let i = 0; i < 3; i++) {
+          await p.locator("#care-grabber").tap();
+          await p.waitForTimeout(450);
+          const st = await shell();
+          steps.push([st.detent, st.buttons, st.needsShown]);
+        }
+        check(
+          "NP-UI-15 the grabber steps the sheet up to half (all 9 buttons), full (the needs too) and back to peek",
+          JSON.stringify(steps) === JSON.stringify([["half", 9, false], ["full", 9, true], ["peek", 3, false]]),
+          JSON.stringify(steps),
+        );
+        // By finger: a tap that wobbles 5 px is still a tap; a slow drag up moves the sheet and taps nothing;
+        // a quick flick down (touches stamped 16 ms apart, like a real finger) takes it one height down.
+        const cdp = await p.context().newCDPSession(p);
+        const feeds = () => p.evaluate(() => { dispatchEvent(new Event("pagehide")); return JSON.parse(localStorage.getItem("netpet:v1")).stats.feeds; });
+        const fb = await p.locator('[data-action="feed"]').boundingBox();
+        const fx = fb.x + fb.width / 2, fy = fb.y + fb.height / 2;
+        const feeds0 = await feeds();
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx, y: fy }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx, y: fy - 5 }] });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await p.waitForTimeout(400);
+        const feeds1 = await feeds();
+        const afterTap = await detent();
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fx, y: fy }] });
+        for (let i = 1; i <= 10; i++) {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: fx, y: fy - 15 * i }] });
+          await p.waitForTimeout(40);
+        }
+        await p.waitForTimeout(150);
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await p.waitForTimeout(500);
+        const afterDrag = await detent();
+        const feeds2 = await feeds();
+        await p.locator("#care-grabber").tap(); // from half to full, or full back to peek
+        await p.waitForTimeout(450);
+        if ((await detent()) !== "full") {
+          await p.locator("#care-grabber").tap();
+          await p.locator("#care-grabber").tap();
+          await p.waitForTimeout(450);
+        }
+        const gb = await p.locator("#care-grabber").boundingBox();
+        const gx = gb.x + gb.width / 2, gy = gb.y + 12, t0 = Date.now() / 1000;
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: gx, y: gy }], timestamp: t0 });
+        for (let i = 1; i <= 3; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: gx, y: gy + 25 * i }], timestamp: t0 + 0.016 * i });
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: t0 + 0.064 });
+        await p.waitForTimeout(500);
+        const afterFlick = await detent();
+        const drags = { tapFed: feeds1 - feeds0, afterTap, afterDrag, dragFed: feeds2 - feeds1, afterFlick };
+        check(
+          "NP-UI-15 a finger drags the sheet: a 5 px wobble is still a tap, a slow drag up raises it without tapping, a flick down lowers it one height",
+          drags.tapFed === 1 && afterTap === "peek" && ["half", "full"].includes(afterDrag) && drags.dragFed === 0 && afterFlick === "half",
+          JSON.stringify(drags),
+        );
+        // A tap in the room lowers it; tabbing to a button it hides raises it.
+        await p.touchscreen.tap(w / 2, (await p.locator("#stage").boundingBox()).y + 30);
+        await p.waitForTimeout(450);
+        const afterRoom = await detent();
+        await p.locator('[data-action="lights"]').focus();
+        await p.waitForTimeout(450);
+        const afterFocus = await shell();
+        check(
+          "NP-UI-15 a tap in the room lowers the sheet; focusing a hidden button raises it",
+          afterRoom === "peek" && afterFocus.detent !== "peek" && afterFocus.buttons === 9,
+          JSON.stringify({ afterRoom, afterFocus: afterFocus.detent }),
+        );
+        await p.locator("#tab-btn-care").focus();
+      }
       await p.locator("#tab-btn-profile").tap();
       const toProfile = await shell();
       await p.keyboard.press("ArrowLeft");
       const back = await shell();
       check(
-        `NP-UI-13 ${w}x${h}: the tabs switch between Care and Profile, by touch and with the arrow keys`,
+        `NP-UI-15 ${w}x${h}: Care / Profile switches the sheet between the two, by touch and with the arrow keys`,
         toProfile.profile && !toProfile.care && toProfile.selected === "profile" && back.care && !back.profile && back.selected === "care" && back.focused === "care",
         JSON.stringify({ toProfile, back }),
       );
@@ -590,6 +676,7 @@ function check(id, ok, detail = "") {
       }
       // Sheets: open from a row; Done, Escape, the backdrop and a swipe down close them; a short drag doesn't.
       await p.locator("#tab-btn-profile").tap();
+      await p.waitForTimeout(500); // the care sheet slides up to show the profile
       const row = p.locator('[data-sheet="sheet-tricks"]');
       const sheetState = () =>
         p.evaluate(() => {
@@ -656,6 +743,24 @@ function check(id, ok, detail = "") {
       await p.context().close();
     }
 
+    // On a Face ID iPhone (34 px of home-indicator safe area), the care sheet reaches the bottom edge and keeps
+    // only 20 px of it clear under its content, like an iOS app; nothing shows below it.
+    p = await newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    {
+      const cdp = await p.context().newCDPSession(p);
+      await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 47, bottom: 34, left: 0, right: 0 } });
+      await p.goto(`${BASE}/`);
+      await p.waitForTimeout(600);
+      const edge = await p.evaluate(() => {
+        const sheet = document.getElementById("care-sheet");
+        const r = sheet.getBoundingClientRect();
+        const feed = document.querySelector('[data-action="feed"]').getBoundingClientRect();
+        return { pad: getComputedStyle(sheet).paddingBottom, bottom: Math.round(r.bottom), ih: innerHeight, feedClear: feed.bottom <= innerHeight - 20 };
+      });
+      check("NP-UI-15 the care sheet reaches the bottom edge, keeping 20 px of a 34 px home-indicator area clear", edge.pad === "20px" && edge.bottom === edge.ih && edge.feedClear, JSON.stringify(edge));
+    }
+    await p.context().close();
+
     for (const [w, h, name] of [[1280, 800, "desktop"], [1180, 820, "tablet landscape"], [844, 390, "phone landscape"], [750, 342, "iPhone 13 landscape"], [667, 375, "small phone landscape"]]) {
       p = await newPage({ viewport: { width: w, height: h } });
       await p.goto(`${BASE}/`);
@@ -667,12 +772,12 @@ function check(id, ok, detail = "") {
         const pr = document.getElementById("tab-profile").getBoundingClientRect();
         return {
           side: nd.left >= st.right - 1, overflow: page.scrollWidth > innerWidth, fits: st.bottom <= innerHeight + 1, noPageScroll: page.scrollHeight <= innerHeight + 1,
-          noTabs: getComputedStyle(document.querySelector(".tabbar")).display === "none",
+          noSheet: getComputedStyle(document.querySelector(".segments")).display === "none" && getComputedStyle(document.getElementById("care-grabber")).display === "none",
           both: pr.height > 0 && getComputedStyle(document.getElementById("tab-profile")).visibility === "visible" && nd.height > 0,
         };
       });
       check(`NP-PWA-08 ${name} ${w}x${h}: one screen, room beside the care panel`, lay.side && lay.fits && lay.noPageScroll && !lay.overflow, JSON.stringify(lay));
-      if (name === "desktop") check("NP-UI-13 wide screens have no tab bar and show care and profile together", lay.noTabs && lay.both, JSON.stringify(lay));
+      if (name === "desktop") check("NP-UI-15 wide screens have no care sheet and show care and profile together", lay.noSheet && lay.both, JSON.stringify(lay));
       await p.context().close();
     }
 

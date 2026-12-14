@@ -12,7 +12,7 @@ import {
 import { PetView, PLACES } from "./pet-view.js";
 import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
 import { setupPwa } from "./pwa.js";
-import { setupTabs, setupSheets } from "./nav.js";
+import { setupTabs, setupSheets, setupCareSheet } from "./nav.js";
 import { icon, moodFace } from "./icons.js";
 import { stageOf, nextStage, looks } from "./growth.js";
 import {
@@ -126,8 +126,7 @@ function renderMesses() {
 
 function formatAge() {
   const days = Math.floor((Date.now() - state.born) / 86400000);
-  const age = days > 0 ? `${days} day${days === 1 ? "" : "s"} old` : "Born today";
-  return `${stageOf(state.born).name} · ${age}`;
+  return days > 0 ? `${days} day${days === 1 ? "" : "s"} old` : "Born today";
 }
 
 function render() {
@@ -1014,12 +1013,14 @@ function greet(expected) {
 
 function boot() {
   for (const el of document.querySelectorAll("[data-icon]")) el.innerHTML = icon(el.dataset.icon);
-  // The pet's own face, in its fur color, for the Profile tab and the Fur color row.
-  $("tab-face").innerHTML = moodFace("content");
+  // The pet's own face, in its fur color, for the Fur color row.
   $("color-icon").innerHTML = moodFace("happy");
   setupPwa($("app-button"));
-  setupTabs(document.querySelector(".app"));
+  const careSheet = setupCareSheet(document.querySelector(".app"));
+  setupTabs(document.querySelector(".app"), careSheet.onTab);
   setupSheets();
+  // A tap in the room lowers the care sheet, so the room shows (NP-UI-15).
+  $("stage").addEventListener("click", careSheet.lower);
   buildNeeds();
   buildSettings();
   setupPointer();

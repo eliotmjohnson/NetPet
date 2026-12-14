@@ -20,7 +20,7 @@ Net Pet is an installable app that runs full screen and works offline. In Chrome
 - **Lights off** puts them to bed. They also nap on their own when tired, and they're sleepier at night.
 - Rename your pet by clicking their name. Under **Pet profile** (the **Profile** tab on a phone), meet their personality, and open their diary, tricks, memories and fur color.
 
-On a phone held upright, Net Pet works like an iOS app: the room stays on screen, and a tab bar at the bottom switches between **Care** (the buttons and needs) and **Profile**. The profile's pages slide up as sheets; tap **Done** or swipe them down to close them.
+On a phone held upright, Net Pet works like an iOS app: the room fills the screen, and the care buttons are in a sheet at the bottom. Pull it up to see all the buttons and the needs, or tap the room to put it back down. **Care** / **Profile** at the top of the sheet switches between the buttons and the pet profile. The profile's pages slide up as sheets; tap **Done** or swipe them down to close them.
 
 The pet never dies. If neglected, they just get sad, and they forgive you when you come back.
 
@@ -45,7 +45,7 @@ Plain HTML, CSS, and JavaScript modules. No build step. The only runtime library
 
 | File | What it does |
 | --- | --- |
-| `index.html` | Page layout: room, pet, needs, actions, profile, tab bar and sheets |
+| `index.html` | Page layout: room, pet, needs, actions, profile, the care sheet and the profile's sheets |
 | `style.css` | Page layout, panels, and the clickable overlays over the 3D room |
 | `js/needs.js` | Need decay rates, moods, bond levels, tricks |
 | `js/state.js` | Saving and loading `localStorage` (`netpet:v1`), offline catch-up (up to 3 days) |
@@ -56,7 +56,7 @@ Plain HTML, CSS, and JavaScript modules. No build step. The only runtime library
 | `js/pet-view.js` | The 3D pet, its poses and movement, the ball, messes, speech bubbles and particles |
 | `js/room3d.js` | The 3D room (Three.js): floor, walls, furniture, lighting, camera |
 | `js/pwa.js` | Service worker registration, Install and full-screen button |
-| `js/nav.js` | iOS-style navigation: the tab bar on phones, and the sheets that slide up and swipe away |
+| `js/nav.js` | iOS-style navigation: the pull-up care sheet on phones, and the sheets that slide up and swipe away |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline cache, app manifest, app icons |
 | `vendor/` | Three.js (MIT), the only runtime library |
 | `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle), and the game loop |
