@@ -12,6 +12,17 @@ import {
 import { PetView, PLACES } from "./pet-view.js";
 import { Brain, pick, rand, isNight, skyPhase } from "./brain.js";
 import { setupPwa } from "./pwa.js";
+import {
+  TRAITS,
+  remember,
+  noteVisit,
+  isUsualTime,
+  usualHours,
+  formatHour,
+  favorite,
+  diary,
+  joinList,
+} from "./mind.js";
 
 const $ = (id) => document.getElementById(id);
 const loaded = load();
@@ -168,7 +179,42 @@ function render() {
   renderDetails();
 }
 
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const shown = {};
+/** Set an element's HTML only when it changed, so the profile isn't rebuilt every second. */
+function setHtml(id, html) {
+  if (shown[id] === html) return;
+  shown[id] = html;
+  $(id).innerHTML = html;
+}
+
+/** Personality, favorite thing, routine and diary (NP-PROF-05/06). */
+function renderMind() {
+  setHtml(
+    "traits",
+    state.mind.traits
+      .map((id) => TRAITS[id])
+      .map((t) => `<li><span class="trait-emoji" aria-hidden="true">${t.emoji}</span><b>${t.name}</b> <span>${t.blurb}</span></li>`)
+      .join(""),
+  );
+  const fav = favorite(state);
+  const hours = usualHours(state);
+  setHtml(
+    "about",
+    `<div><dt>Favorite thing</dt><dd>${fav ? fav.label : "Still deciding"}</dd></div>` +
+      `<div><dt>Expects you</dt><dd>${hours.length ? `Around ${joinList(hours.map(formatHour))}` : "Still learning your routine"}</dd></div>`,
+  );
+  const days = diary(state);
+  setHtml(
+    "diary",
+    days.length
+      ? days.map((d) => `<section><h3>${d.label}</h3><p>${esc(d.lines.join(" "))}</p></section>`).join("")
+      : `<p class="diary-empty">Nothing yet. Let's make some memories!</p>`,
+  );
+}
+
 function renderDetails() {
+  renderMind();
   const list = $("trick-list");
   list.innerHTML = TRICKS.map((t) => {
     const learned = state.learned.includes(t.id);
@@ -222,6 +268,7 @@ function petPet(source) {
   while (petTimes.length && now - petTimes[0] > 10000) petTimes.shift();
   petTimes.push(now);
   state.stats.pets++;
+  remember(state, "pet");
   const bond = now - lastPetBond >= PET_BOND_EVERY ? 1 : 0;
   if (bond) lastPetBond = now;
   change({ love: 6, fun: 1, bond });
@@ -269,6 +316,7 @@ function cleanMess(id) {
   const mess = state.messes.find((m) => m.id === id);
   state.messes = state.messes.filter((m) => m.id !== id);
   if (mess) view.burstAtMess(mess);
+  remember(state, "clean");
   change({ hygiene: 6, bond: 1 });
   announce("All clean!");
   persist();
@@ -282,6 +330,7 @@ function creditWalk() {
   if (!walkOwed) return;
   walkOwed = false;
   state.stats.walks++;
+  remember(state, "walk");
   change({ bladder: 100, fun: 25, energy: -12, hygiene: -8, love: 8, bond: 3 });
 }
 
@@ -294,6 +343,7 @@ const actions = {
     }
     state.food = 3;
     state.stats.feeds++;
+    remember(state, "feed");
     change({ bond: 1 });
     view.burstAt(places.food, "🍖", 2);
     announce(`You filled ${state.name}'s food bowl.`);
@@ -315,6 +365,7 @@ const actions = {
     }
     state.water = 3;
     state.stats.waters++;
+    remember(state, "water");
     change({ bond: 1 });
     view.burstAt(places.water, "💧", 2);
     announce(`You filled ${state.name}'s water bowl.`);
@@ -326,9 +377,11 @@ const actions = {
     state.treatTimes = state.treatTimes.filter((t) => now - t < 10 * 60000);
     state.treatTimes.push(now);
     state.stats.treats++;
+    remember(state, "treat");
     announce(`You gave ${state.name} a treat.`);
     if (state.treatTimes.length > 4) {
       state.tummyUntil = now + 5 * 60000;
+      remember(state, "tummy");
       change({ fun: -10, hunger: 4 });
       brain.run("tummy", async (h) => {
         h.pose("sulk");
@@ -425,6 +478,7 @@ const actions = {
       h.burst("💧", 3, 40);
       await h.wait(1200);
       state.stats.baths++;
+      remember(state, "bath");
       h.change({ hygiene: 100, fun: -6, love: 3, bond: 1 });
       h.pose("sit");
       h.eyes("happy");
@@ -460,6 +514,7 @@ const actions = {
     const next = TRICKS.find((t) => !state.learned.includes(t.id));
     if (!next) return showOff();
     state.stats.lessons++;
+    remember(state, "train");
     const m = mood(state);
     const toneBonus = { great: 0.15, good: 0.08, ok: 0, bad: -0.15 }[m.tone];
     const chance = clamp(
@@ -492,6 +547,7 @@ const actions = {
       h.eyes("happy");
       if (state.tricks[next.id] >= 100) {
         state.learned.push(next.id);
+        remember(state, "learned", next.name);
         h.change({ bond: 4, love: 4 });
         h.say(`I learned "${next.name}"!! 🎓`, 3000);
         h.burst("🎉", 3, 40);
@@ -508,6 +564,7 @@ const actions = {
   clean() {
     if (!state.messes.length) return;
     state.messes = [];
+    remember(state, "clean");
     change({ hygiene: 10, bond: 1 });
     announce("You cleaned up the room.");
     persist();
@@ -520,6 +577,7 @@ function showOff() {
   const id = pick(state.learned);
   const t = TRICKS.find((x) => x.id === id);
   state.stats.shows++;
+  remember(state, "show");
   announce(`${state.name} shows off: ${t.name}!`);
   brain.run("train", async (h) => {
     await h.walkTo(50);
@@ -537,6 +595,7 @@ function showOff() {
 }
 
 function onAccident() {
+  remember(state, "accident");
   announce(`Uh oh, ${state.name} had an accident. Take them on walks!`);
   if (brain.locked) return;
   brain.run("accident", async (h) => {
@@ -571,6 +630,7 @@ function chaseBall() {
     h.pose("beg");
     h.wag(true);
     state.stats.plays++;
+    remember(state, "fetch");
     h.change({ fun: 18, energy: -6, love: 3, bond: 2 });
     h.say(pick(["again! again!", "throw it!!", "*drops ball at your feet*"]));
     await h.wait(1800);
@@ -796,7 +856,14 @@ document.addEventListener("visibilitychange", () => {
     persist();
     return;
   }
-  const gone = Date.now() - hiddenAt;
+  // A tab opened in the background becomes visible without ever being hidden: that's no time apart.
+  const gone = hiddenAt ? Date.now() - hiddenAt : 0;
+  // An installed app often comes back from the background instead of reloading: that's a visit too.
+  if (gone >= 20 * 60000) {
+    noteVisit(state);
+    missedYou(gone);
+    persist();
+  }
   if (gone < 20000 || brain.locked) return;
   if (state.asleep) return view.say("*ear twitch*");
   brain.run("welcomeBack", async (h) => {
@@ -822,7 +889,24 @@ function formatDuration(ms) {
   return `${Math.floor(hrs / 24)} days`;
 }
 
-function greet() {
+const HOUR = 3600000;
+
+/** Time apart is remembered: in the diary, and as clinginess after a long absence (NP-MEM-01, NP-MEM-05). */
+function missedYou(ms) {
+  if (ms >= HOUR) remember(state, "alone", Math.floor(ms / HOUR));
+  if (ms >= 6 * HOUR) state.mind.clingyUntil = Date.now() + 10 * 60000;
+}
+
+/** What the pet tells you about its time alone, or null (NP-GREET-05). */
+function awayNews(events = []) {
+  if (events.includes("accident")) return "I had an accident… sorry 😳";
+  if (events.includes("ate")) return "I ate from my bowl while you were gone!";
+  if (events.includes("drank")) return "I drank from my water bowl!";
+  if (events.includes("slept")) return "I had a big nap!";
+  return null;
+}
+
+function greet(expected) {
   if (loaded.fresh) {
     announce(
       "Meet your new Net Pet! Tap them to pet them, and use the buttons below to take care of them.",
@@ -848,6 +932,9 @@ function greet() {
   announce(`${state.name} was home alone for ${formatDuration(away)}.${extra}`);
   if (state.asleep) return;
   if (state.needs.love > 40) {
+    // At a time you usually visit, the pet was waiting for you at the door (NP-MEM-08).
+    if (expected) view.place(places.door);
+    const news = away >= HOUR ? awayNews(loaded.events) : null;
     brain.run("greet", async (h) => {
       h.wag(true);
       h.say("YOU'RE BACK!!!", 2400);
@@ -857,8 +944,13 @@ function greet() {
       }
       h.pose("jump");
       h.eyes("happy");
-      h.say(away > 3600000 ? "I missed you SO much" : "I missed you!");
+      h.say(expected ? "I knew you'd come now!" : away > HOUR ? "I missed you SO much" : "I missed you!");
       await h.wait(2000);
+      if (news) {
+        h.pose("sit");
+        h.say(news, 2400);
+        await h.wait(2400);
+      }
     });
   } else {
     brain.run("greet", async (h) => {
@@ -944,8 +1036,16 @@ function boot() {
     creditWalk();
     persist();
   });
+  // Remember the time apart, then learn when you visit (NP-MEM-01/05/07).
+  let expected = false;
+  if (!loaded.fresh) {
+    for (let i = 0; i < loaded.accidents; i++) remember(state, "accident");
+    missedYou(loaded.away);
+    expected = isUsualTime(state);
+  }
+  noteVisit(state);
   persist();
-  greet();
+  greet(expected);
   if (isNight() && !state.asleep && state.needs.energy < 60)
     setTimeout(() => view.say("*yawn* it's late…"), 6000);
 }

@@ -1,4 +1,5 @@
 import { decay, clampNeeds, MAX_MESSES } from "./needs.js";
+import { newMind, normalizeMind } from "./mind.js";
 
 const KEY = "netpet:v1";
 const MAX_CATCH_UP_MINUTES = 3 * 24 * 60;
@@ -54,6 +55,7 @@ export function newPet() {
     treatTimes: [],
     tummyUntil: 0,
     ball: { x: 36, z: 1.6 },
+    mind: newMind(),
   };
 }
 
@@ -68,25 +70,33 @@ function merge(base, saved) {
     : [];
   s.treatTimes = Array.isArray(saved.treatTimes) ? saved.treatTimes : [];
   s.ball = { ...base.ball, ...(saved.ball || {}) };
+  s.mind = normalizeMind(saved.mind);
   clampNeeds(s);
   return s;
 }
 
-/** Simulate the time the page was closed, one minute at a time. */
+/**
+ * Simulate the time the page was closed, one minute at a time. Returns what happened, for the
+ * greeting: "accident", and the first time the pet "slept", "ate" or "drank" from a bowl.
+ */
 export function catchUp(s, ms) {
   let minutes = Math.min(ms / 60000, MAX_CATCH_UP_MINUTES);
   const events = [];
+  const once = (e) => events.includes(e) || events.push(e);
   while (minutes > 0) {
     const step = Math.min(1, minutes);
     if (!s.asleep && s.needs.energy < 20) s.asleep = true;
+    if (s.asleep) once("slept");
     if (s.asleep && s.needs.energy >= 96 && !s.lightsOff) s.asleep = false;
     if (!s.asleep && s.needs.hunger < 50 && s.food > 0) {
       s.food--;
       s.needs.hunger += 28;
+      once("ate");
     }
     if (!s.asleep && s.needs.thirst < 50 && s.water > 0) {
       s.water--;
       s.needs.thirst += 35;
+      once("drank");
     }
     events.push(...decay(s, step, OFFLINE_RATE));
     minutes -= step;
@@ -105,6 +115,7 @@ export function load() {
       state,
       fresh: false,
       away,
+      events,
       accidents: events.filter((e) => e === "accident").length,
     };
   } catch {

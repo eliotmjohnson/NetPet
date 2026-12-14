@@ -626,6 +626,56 @@ summary:focus-visible {
   font-weight: 800;
 }
 
+.traits {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.traits li {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #faf3f6;
+}
+
+.traits .trait-emoji {
+  margin-right: 6px;
+}
+
+.traits li span:last-child {
+  color: var(--soft);
+}
+
+.about {
+  grid-template-columns: 1fr;
+}
+
+.about dd {
+  text-align: right;
+}
+
+.diary section {
+  margin-bottom: 10px;
+}
+
+.diary h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+}
+
+.diary p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.diary .diary-empty {
+  color: var(--soft);
+}
+
 .adopt {
   margin-top: 18px;
   min-height: 44px;

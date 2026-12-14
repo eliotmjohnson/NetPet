@@ -1,5 +1,6 @@
 import { mood, TRICKS } from "./needs.js";
 import { messZ } from "./pet-view.js";
+import { traitWeight, hasTrait, thoughtChance, traitLine, reminisce, dream, askForFavorite } from "./mind.js";
 
 const CANCEL = Symbol("cancel");
 const SLEEP_BEHAVIORS = new Set(["sleep", "nap"]);
@@ -50,6 +51,28 @@ const THOUGHTS = {
 };
 
 export const thought = (s) => pick(THOUGHTS[mood(s).key] || THOUGHTS.content);
+
+/**
+ * What an idle pet thinks out loud (NP-MEM-02, NP-PERS-03, NP-MEM-06): unless its mood is bad, sometimes
+ * something that just happened; when happy, sometimes something in character; when bored, sometimes a
+ * request for its favorite thing; otherwise a thought that matches its mood.
+ */
+export function idleThought(s) {
+  const m = mood(s);
+  if (m.tone !== "bad" && Math.random() < 0.4) {
+    const r = reminisce(s);
+    if (r) return r;
+  }
+  if ((m.tone === "great" || m.tone === "good") && Math.random() < 0.3) return traitLine(s);
+  if (m.key === "bored" && Math.random() < 0.5) {
+    const ask = askForFavorite(s);
+    if (ask) return ask;
+  }
+  return thought(s);
+}
+
+/** Below this love the pet comes to ask for pets; Cuddly pets ask sooner (NP-PERS-02). */
+const attentionBelow = (s) => (hasTrait(s, "cuddly") ? 65 : 50);
 
 /** Runs one behavior at a time; any new behavior cancels the current one. */
 export class Brain {
@@ -157,6 +180,7 @@ export class Brain {
       b,
       w:
         Math.max(0, b.weight(s, this.ctx)) *
+        traitWeight(s, b.name) *
         (this.recent.includes(b.name) ? 0.35 : 1),
     })).filter((o) => o.w > 0);
     let roll = Math.random() * options.reduce((sum, o) => sum + o.w, 0);
@@ -180,6 +204,13 @@ export async function sleepCycle(h, ctx) {
     await h.wait(2600);
     h.burst("💤", 1, 10);
     if (Math.random() < 0.12) {
+      // Half the time it dreams about something from today (NP-MEM-03).
+      const d = Math.random() < 0.5 && dream(s);
+      if (d) {
+        h.burst(d.emoji, 1, 10);
+        h.say(d.line, 2200);
+        continue;
+      }
       h.say(
         pick([
           "zzz…",
@@ -235,7 +266,7 @@ export const BEHAVIORS = [
     weight: () => 3,
     run: async (h, ctx) => {
       h.pose("sit");
-      if (Math.random() < 0.5) h.say(thought(ctx.state));
+      if (Math.random() < thoughtChance(ctx.state)) h.say(idleThought(ctx.state));
       await h.wait(rand(2000, 4500));
     },
   },
@@ -366,13 +397,17 @@ export const BEHAVIORS = [
   },
   {
     name: "seekAttention",
-    weight: (s) => (s.needs.love < 50 ? 1 + (50 - s.needs.love) / 6 : 0),
+    weight: (s) => {
+      const below = attentionBelow(s);
+      return s.needs.love < below ? 1 + (below - s.needs.love) / 6 : 0;
+    },
     run: async (h, ctx) => {
       await h.walkTo(ctx.cursorX() ?? 50, false, ctx.cursorZ());
       h.face(ctx.cursorX(), ctx.cursorZ());
       h.pose("beg");
       h.eyes("wide");
-      h.say(pick(["pet me?", "*nudges you*", "notice me!", "hi. hi. hi. hi."]));
+      const ask = Math.random() < 0.5 && askForFavorite(ctx.state);
+      h.say(ask || pick(["pet me?", "*nudges you*", "notice me!", "hi. hi. hi. hi."]));
       await h.wait(2600);
     },
   },
@@ -491,6 +526,18 @@ export const BEHAVIORS = [
         ]),
       );
       await h.wait(2200);
+    },
+  },
+  {
+    name: "followYou",
+    weight: (s) => (Date.now() < s.mind.clingyUntil ? 4 : 0),
+    run: async (h, ctx) => {
+      await h.walkTo(ctx.cursorX() ?? 50, false, ctx.cursorZ() ?? 2.4);
+      h.face(null);
+      h.pose("sit");
+      h.wag(true);
+      h.say(pick(["don't leave again, ok?", "*stays close to you*", "I'll stay right here"]));
+      await h.wait(3000);
     },
   },
   {

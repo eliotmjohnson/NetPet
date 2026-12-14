@@ -1,6 +1,6 @@
 # Net Pet: Product Spec
 
-Status: **v1.7**, matches `main` as of 2026-12-13. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.8**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
@@ -25,7 +25,7 @@ This is the source of truth for what Net Pet does. Product decisions, code chang
 - [9. Bond](#9-bond)
 - [10. Care actions](#10-care-actions)
 - [11. Direct interactions](#11-direct-interactions)
-- [12. Autonomous behavior](#12-autonomous-behavior)
+- [12. Autonomous behavior, personality and memory](#12-autonomous-behavior-personality-and-memory)
 - [13. Sleep, lights and time of day](#13-sleep-lights-and-time-of-day)
 - [14. Tricks and training](#14-tricks-and-training)
 - [15. Accidents and messes](#15-accidents-and-messes)
@@ -41,7 +41,7 @@ This is the source of truth for what Net Pet does. Product decisions, code chang
 
 ## 1. Product overview
 
-Net Pet is a single-page browser toy: a small, square, dog-like pet that lives in a 3D room on the page, seen from above at an angle like a cut-away dollhouse (the isometric view of life-sim games). The owner keeps it fed, watered, loved, entertained, rested, clean and walked. The pet acts on its own, reacts to the owner, learns tricks, and grows a bond with them. It keeps living (needs keep changing) while the page is closed.
+Net Pet is a single-page browser toy: a small, square, dog-like pet that lives in a 3D room on the page, seen from above at an angle like a cut-away dollhouse (the isometric view of life-sim games). The owner keeps it fed, watered, loved, entertained, rested, clean and walked. The pet acts on its own, reacts to the owner, learns tricks, and grows a bond with them. Each pet has its own personality, remembers what you did together (and keeps a diary of it), and learns when you usually visit. It keeps living (needs keep changing) while the page is closed.
 
 **Goals**
 - Feels alive: the pet is always doing something, reacts to the owner, and has a visible mood.
@@ -97,7 +97,7 @@ Net Pet is a single-page browser toy: a small, square, dog-like pet that lives i
 | NP-UI-03 🤖 | Needs card shows 7 rows in this order: Food, Water, Love, Fun, Energy, Clean, Potty, each with an icon and a bar. | Order and labels match. |
 | NP-UI-04 🤖 | Action row has 9 buttons in this order: Feed, Water, Treat, Play, Walk, Bath, Train, Lights off, Clean. | Order and labels match. |
 | NP-UI-05 | Status line sits below the action buttons. | Present; empty when nothing has happened for 5 s. |
-| NP-UI-06 | A collapsible "Pet profile" section (closed by default) holds Fur color, Tricks, Memories and "Adopt a new pet…". | Closed on load; opens on click. |
+| NP-UI-06 | A collapsible "Pet profile" section (closed by default) holds Personality, Diary, Fur color, Tricks, Memories and "Adopt a new pet…". | Closed on load; opens on click. |
 | NP-UI-07 | Footer reads "Your pet lives in this browser and keeps living while you're away. Come back and visit!" | Text matches. |
 | NP-UI-08 | Age reads "Born today" on day 0, then "1 day old", "N days old" (whole days since adoption). | Set `born` back 1 and 3 days: shows "1 day old", "3 days old". |
 | NP-UI-09 | Need bars: width equals the rounded value in %. Below 25 the row is styled as low (warning), 25–54 as mid, 55+ normal. | Set a need to 20, 40, 80: row gets `low`, `mid`, neither. |
@@ -285,17 +285,17 @@ See §13.
 | NP-INT-EYES-01 | While awake, the pet's eyes shift toward the pointer. | Move the mouse around the pet: the eyes move toward it. |
 | NP-INT-EYES-02 | The pet blinks every 2.2–6.4 s when its eyes are in their normal state. | Watch for 15 s. |
 | NP-INT-IDLE-01 | If the owner hasn't done anything for 60 s (no pointer movement, tap, click or key press) and the tab is visible, the pet (awake, not busy) walks to the middle and asks something like "hello? …you still there?". Only once per idle period; any of those inputs resets it. | Leave the mouse still for 60 s. On a phone, keep tapping buttons for 2 min: the pet never asks. |
-| NP-INT-TAB-01 | Coming back to the tab after 20 s or more: an awake pet jumps and says something like "you came back!!"; a sleeping pet says "*ear twitch*". The game saves when the tab is hidden. | Switch tabs for 30 s and return. |
+| NP-INT-TAB-01 | Coming back to the tab after 20 s or more: an awake pet jumps and says something like "you came back!!"; a sleeping pet says "*ear twitch*". The game saves when the tab is hidden. Coming back after 20 minutes or more also counts as a visit (NP-MEM-07) and remembers the time apart (NP-MEM-04/05), since an installed app often resumes instead of reloading. | Switch tabs for 30 s and return. |
 | NP-INT-RESIZE-01 🤖 | Resizing the window or rotating the device just redraws the room; the pet doesn't react to it. | Resize: no speech bubble. |
 | NP-INT-NAME-01 🤖 | Clicking the name lets the owner rename the pet. Max 16 characters; leading and trailing spaces are trimmed; an empty name falls back to "Pixel". The new name shows everywhere right away and is saved when the field loses focus or Enter is pressed. An awake pet says "{name}? I love it!". | Rename to "Biscuit", reload: still "Biscuit". Clear the field and leave it: "Pixel". |
 
-## 12. Autonomous behavior
+## 12. Autonomous behavior, personality and memory
 
-When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after the last one ends (2.5 s after load). The choice is random, weighted by its needs and mood. A behavior chosen in the last 3 picks has its weight cut to 35%, so the pet varies what it does.
+When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after the last one ends (2.5 s after load). The choice is random, weighted by its needs and mood, then by its personality (NP-PERS-02). A behavior chosen in the last 3 picks has its weight cut to 35%, so the pet varies what it does.
 
 | Behavior | When it can happen (weight) | What it does |
 | --- | --- | --- |
-| idle | always (3) | Sits; 50% chance of a thought bubble matching its mood |
+| idle | always (3) | Sits; 50% chance (80% if Chatty) of a thought bubble: a memory, something in character, a request, or a thought matching its mood (see Personality and memory below) |
 | wander | energy ≥ 15 (2 + energy/40) | Walks somewhere and sits |
 | sniff | always (1) | Walks somewhere and sniffs |
 | chaseTail | fun > 35 and energy > 40 (1) | Chases its tail |
@@ -306,7 +306,7 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | begFood | bowl empty and food < 40 | Begs at the empty food bowl |
 | begWater | bowl empty and water < 40 | Begs at the empty water bowl |
 | potty | potty < 30 | Begs at the door to go out |
-| seekAttention | love < 50 | Comes to the cursor and asks for pets |
+| seekAttention | love < 50, or < 65 if Cuddly (1 + (limit − love)/6) | Comes to the cursor and asks for pets, or half the time for its favorite thing (NP-MEM-06) |
 | bringBall | not holding the ball, you aren't holding it either, fun < 65, energy > 30 (1.8) | Fetches the ball and drops it at the cursor |
 | window | always (1.2) | Looks out the window (night lines at night, §13) and sometimes barks |
 | stretch | always (1.5 if energy < 50, else 0.7) | Stretches |
@@ -316,6 +316,7 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | tummy | tummy ache active (4) | Complains about its tummy |
 | sniffMess | messes on the floor (0.6 per mess) | Sniffs a mess and acts innocent |
 | lookAtYou | always (1.2) | Looks at the owner; if love > 70, says something sweet with a heart |
+| followYou | clingy after a long absence, for 10 minutes (4) | Comes to the cursor, sits facing you and says something like "don't leave again, ok?" (NP-MEM-05) |
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
@@ -324,11 +325,59 @@ When nothing else is happening, the pet picks a new behavior 0.9–3.2 s after t
 | NP-AUTO-03 | Urgent needs dominate: with food < 40 and food in the bowl, the pet eats within a few behaviors. | Set food 20 and bowl 3: the pet eats within about 15 s. |
 | NP-AUTO-04 | Any owner action that starts a behavior interrupts the current one cleanly: no stuck poses, and a ball the pet was carrying is dropped where it is. | Press Play during zoomies, then Bath during a fetch: animations reset correctly. |
 
+### Personality and memory
+
+Each pet has 2 of these 6 traits. A trait multiplies the weights of some behaviors in the table above.
+
+| Trait | Profile text | Behavior weights | Also |
+| --- | --- | --- | --- |
+| 🎾 Playful | Lives for games. | bringBall ×2, zoomies ×1.6, chaseTail ×1.6 | |
+| 😴 Sleepy | Never says no to a nap. | nap ×1.6, stretch ×1.6 | |
+| 🍖 Foodie | Always thinking about the next meal. | eat ×1.5, begFood ×1.5, sniff ×1.5 | |
+| 💗 Cuddly | Wants to be near you. | seekAttention ×1.6, lookAtYou ×2 | Asks for pets below love 65 instead of 50 |
+| 🔍 Curious | Has to check everything out. | sniff ×2, window ×1.8, wander ×1.3 | |
+| 💬 Chatty | Always has something to say. | lookAtYou ×1.3 | Thinks out loud 80% of the time instead of 50% |
+
+The pet also remembers what happens, as **moments**. Each moment goes in that day's diary, and some come back to the pet as thoughts for a while and as dreams for a day:
+
+| Moment | Remembered when | Thought for | Dream | Diary sentence |
+| --- | --- | --- | --- | --- |
+| alone | You come back after 1 hour or more (NP-MEM-04) | 30 min | 🚪 | "I waited for you for 1 hour." / "I waited for you for {n} hours.", or from 48 hours "I waited for you for {n} days." |
+| feed | Feed fills the bowl | 20 min | 🍖 | "You filled my food bowl." / "You filled my food bowl {n} times." |
+| water | Water fills the bowl | | | "You gave me fresh water." / "You gave me fresh water {n} times." |
+| treat | Every treat, including one that causes a tummy ache | 15 min | 🦴 | "I got a treat!" / "I got {n} treats!" |
+| tummy | A treat causes a tummy ache | | | "Too many treats. My tummy hurt." |
+| fetch | A fetch counts in "Fetches" | 20 min | 🎾 | "We played fetch!" / "We played fetch {n} times!" |
+| walk | A walk counts in "Walks" | 30 min | 🌳 | "We went for a walk!" / "We went for {n} walks!" |
+| bath | A bath finishes | 15 min | 🛁 | "I had a bath. Now I'm fluffy." |
+| train | Each training session | | | "We practiced tricks." |
+| learned | A trick is learned | 60 min: 'I know "{trick}" now!' | ⭐ '\*does a little "{trick}" in its sleep\*' | 'I learned "{trick}"!' (more than one: 'I learned "Sit" and "Paw"!') |
+| show | Show off (NP-TRAIN-07) | | | "I showed off my tricks." |
+| pet | Each pet that counts in "Pets" | 10 min | ❤️ | "You pet me." / "You pet me {n} times." |
+| accident | Each accident, while open or away | 60 min | | "I had an accident. Sorry." / "I had {n} accidents. Sorry." |
+| clean | Clean, or cleaning up a single mess | | | "You cleaned up after me." |
+
+When an idle pet thinks out loud, it picks the first of these that applies: unless its mood tone is bad, 40% of the time a memory (NP-MEM-02); when the tone is great or good, 30% of the time a line from one of its traits (NP-PERS-03); when Bored, 50% of the time a request for its favorite thing (NP-MEM-06); otherwise a thought matching its mood.
+
+| ID | Requirement | Acceptance |
+| --- | --- | --- |
+| NP-PERS-01 🤖 | Every pet has a personality: 2 different traits out of the 6 above, picked at random when it's adopted. They never change. A pet from before v1.8 gets its traits the first time it loads, and keeps them. | New pet: the save's `mind.traits` has 2 different traits. Delete `mind` from a save and load twice: the same 2 traits both times. |
+| NP-PERS-02 🤖 | Traits multiply behavior weights as in the table, after needs and mood set them, so a trait never starts a behavior whose conditions aren't met. Two traits that touch the same behavior multiply together. A Cuddly pet asks for pets (seekAttention) below love 65 instead of 50. | Playful + Curious: bringBall ×2, sniff ×2. Foodie + Curious: sniff ×3. Sleepy + Chatty: eat ×1. |
+| NP-PERS-03 🤖 | An idle pet thinks out loud 50% of the time, or 80% if Chatty. When its mood tone is great or good, 30% of those thoughts are a line from one of its two traits (e.g. Sleepy: "is it nap o'clock?", Playful: "wanna play?"). | Chatty: 80%; any other pair: 50%. A trait line always belongs to one of the pet's traits. |
+| NP-MEM-01 🤖 | The pet remembers the moments in the table. Each one is counted in that day's diary (the owner's local calendar day) and kept as a recent moment. Petting is kept as a moment at most once every 10 minutes, but every pet counts in the diary. At most 12 recent moments are kept; moments and diary days older than 7 days are forgotten. | Feed: the save's `mind.moments` starts with `feed` and today's diary day has `feed: 1`. Three pets in 20 minutes: 2 moments, diary 3. 20 more moments: 12 kept. |
+| NP-MEM-02 🤖 | A moment comes back as a thought (see above) while it is still within its "thought for" time: for example "that walk was the best" after a walk, 'I know "{trick}" now!' after learning a trick. After that, it no longer does. | A walk 10 minutes ago gives a thought; 35 minutes ago, none. A trick learned 40 minutes ago: 'I know "Paw" now!'. |
+| NP-MEM-03 🤖 | Half of a sleeping pet's sleep-talk (NP-SLEEP-01) is a dream about a moment from the last 24 hours that has a dream: its emoji floats over the pet with a line like "mmm… ball… get the ball…". With nothing to dream about, it sleep-talks as before. | Fetch, then let the pet nap: 🎾 dreams appear among the sleep-talk. A fetch over 24 hours ago gives no dream. |
+| NP-MEM-04 🤖 | Time apart is remembered. Coming back after 1 hour or more (loading the page, or returning to the tab, NP-INT-TAB-01) adds an "alone" moment with the whole hours away; the diary keeps the longest that day. Accidents while the page was closed are remembered too. | Away 8 hours: today's diary reads "I waited for you for 8 hours." |
+| NP-MEM-05 🤖 | After 6 hours or more apart, the pet is clingy for 10 minutes: while awake it often comes to you (followYou). When that ends is saved, so a reload doesn't reset it. | Away 8 hours: the save's `mind.clingyUntil` is 10 minutes after load, and the pet keeps coming to the cursor. |
+| NP-MEM-06 🤖 | Favorite thing: whichever of fetch, walks, training (sessions and show-offs) and treats you did most over the diary's 7 days, once it reaches 3 (a tie goes to the first in that order). Pets don't count. Half the time it asks for attention, and half its bored thoughts, the pet asks for it, for example "walk? 🥺" or "ball? pleeease?". | 2 walks: no favorite. 3 walks: "Going for walks". Then 4 fetches: "Playing fetch". |
+| NP-MEM-07 🤖 | The pet learns when you visit. Each page load, and each return to the tab after 20 minutes or more, counts as a visit in that hour of the day (local time), once a day. An hour with visits on at least 3 earlier days (not today) of the last 14 is a **usual time**. Visits older than 14 days are forgotten. | Visits between 18:00 and 18:59 on 3 earlier days: 18:15 today is a usual time, 19:15 isn't. With only 2 earlier days, it isn't. |
+| NP-MEM-08 🤖 | Coming back after 5 minutes or more at a usual time, an awake pet with love > 40 was waiting at the door: the greeting (NP-GREET-04) starts from the door and ends with "I knew you'd come now!" instead of "I missed you…". | Set up a usual time and 2 hours away: the pet starts at the door and says the line. |
+
 ## 13. Sleep, lights and time of day
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-SLEEP-01 | Napping: the pet walks to the bed (saying "*yawn*" or similar), lies down with closed eyes and shows 💤 every 2.6 s, sometimes with a sleep-talk line. Mood becomes "Sleeping". | Set energy 10: the pet goes to bed soon. |
+| NP-SLEEP-01 | Napping: the pet walks to the bed (saying "*yawn*" or similar), lies down with closed eyes and shows 💤 every 2.6 s, with a 12% chance each time of a sleep-talk line (half of them dreams, NP-MEM-03). Mood becomes "Sleeping". | Set energy 10: the pet goes to bed soon. |
 | NP-SLEEP-02 | The pet wakes on its own when energy reaches 96 and the lights are on, with "*big stretch* good nap!". | Set energy 95 while asleep with lights on: wakes within a few seconds. |
 | NP-SLEEP-03 | With the lights off, the pet does not wake on its own. | Lights off, energy 100: still asleep after 1 min. |
 | NP-SLEEP-04 | Treat, Play (when energy ≥ 50), Walk, Bath, Train and petting (when energy ≥ 60) wake a sleeping pet. Feed, Water, Clean and room clicks do not. | Check each while asleep. |
@@ -367,7 +416,7 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-SAVE-01 | Everything about the pet is saved under `netpet:v1`: name, color, birth time, needs, bond, stats, trick progress, learned tricks, asleep, lights, bowl portions, messes, recent treat times, tummy-ache end time, where the ball is (across and in depth; while it is moving, where it will stop), and the last-seen time. | Inspect the saved JSON after playing. |
+| NP-SAVE-01 | Everything about the pet is saved under `netpet:v1`: name, color, birth time, needs, bond, stats, trick progress, learned tricks, asleep, lights, bowl portions, messes, recent treat times, tummy-ache end time, where the ball is (across and in depth; while it is moving, where it will stop), the last-seen time, and its mind (`mind`): traits, recent moments, diary days, visit hours and when clinginess ends. | Inspect the saved JSON after playing. |
 | NP-SAVE-02 | The game saves every 5 s, on every button press, when the tab is hidden, and when the page is closed or reloaded. | Change a need, close within 5 s, reopen: the change is kept. |
 | NP-SAVE-03 | A missing save starts a new pet named "Pixel" (peach) with the starting values in §7, empty bowls, no messes and bond 0. | Clear storage and load. |
 | NP-SAVE-04 🤖 | A save that can't be read (bad JSON) is treated as missing: a fresh pet loads with no errors. Missing fields in an older save are filled with defaults. | Set the save to `{bad json`; load. Delete `stats` from a save; load: stats are 0. |
@@ -380,7 +429,8 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | NP-GREET-01 🤖 | First ever visit: status "Meet your new Net Pet! Tap them to pet them, and use the buttons below to take care of them." The pet jumps and says "hi!! I'm {name}! 🐾", then "tap me for pets!". | Clear storage; load. |
 | NP-GREET-02 | Returning after less than 5 minutes: no greeting. | Reload right away: status stays empty. |
 | NP-GREET-03 🤖 | Returning after 5 minutes or more: status "{name} was home alone for {duration}." with " There was an accident while you were out." appended if any happened. Duration reads "N minutes" (under 1 h), "N hours" or "N hours Mm" (under 48 h), else "N days". | 2 h → "2 hours"; 90 min → "1 hour 30m"; 36 h with an accident → "36 hours. There was an accident…"; 10 days → "10 days". |
-| NP-GREET-04 | If awake and love > 40, the pet says "YOU'RE BACK!!!", runs around with hearts, then "I missed you SO much" (away > 1 h) or "I missed you!". If love ≤ 40 it sulks: "…oh. you're back." then "…I missed you though.". If asleep, no animation. | Test each. |
+| NP-GREET-04 | If awake and love > 40, the pet says "YOU'RE BACK!!!", runs around with hearts, then "I missed you SO much" (away > 1 h) or "I missed you!" (at a usual time, "I knew you'd come now!", NP-MEM-08). If love ≤ 40 it sulks: "…oh. you're back." then "…I missed you though.". If asleep, no animation. | Test each. |
+| NP-GREET-05 🤖 | After that happy greeting, if you were away 1 hour or more, the pet tells you one thing about its time alone, the first that applies: an accident, "I had an accident… sorry 😳"; it ate from its bowl, "I ate from my bowl while you were gone!"; it drank, "I drank from my water bowl!"; it slept, "I had a big nap!". Otherwise it says nothing more. | Away 2 hours with food 45 and a full bowl: "I ate from my bowl while you were gone!". |
 
 ## 17. Pet profile
 
@@ -390,6 +440,8 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | NP-PROF-02 | Tricks list: all 6 tricks in order, each showing ✅ "learned" or 🎓 with its progress %. | Matches the save's progress. |
 | NP-PROF-03 🤖 | Memories list: Meals served, Water refills, Treats, Pets, Fetches, Walks, Baths, Training sessions, Tricks shown off, Accidents, each with its count. Saves from before v1.1 start the new counts at 0. | Counts match the actions taken. |
 | NP-PROF-04 | "Adopt a new pet…" asks for confirmation ("Say goodbye to {name} and adopt a brand new pet? This can't be undone."). Cancel keeps everything. OK deletes the save and reloads into a brand-new pet with the first-visit greeting; the old pet is not re-saved on the way out. | Test Cancel and OK. |
+| NP-PROF-05 🤖 | Diary: the last 3 days with entries in the past 7, newest first. Each is labeled "Today", "Yesterday" or the weekday ("Monday"), followed by one paragraph of that day's diary sentences, in the order of the moments table (NP-MEM-01). With no entries yet: "Nothing yet. Let's make some memories!". | Feed: "Today" reads "You filled my food bowl.". Moments today and 1, 2 and 3 days ago: Today, Yesterday and the weekday of 2 days ago are shown. |
+| NP-PROF-06 🤖 | Personality: the pet's 2 traits, each with its emoji, name and profile text; then "Favorite thing" (NP-MEM-06; "Still deciding" until there is one) and "Expects you" ("Around 6 pm" or "Around 8 am and 6 pm" from the usual times, NP-MEM-07; "Still learning your routine" until there are any). | Fresh pet: its two traits, "Still deciding", "Still learning your routine". |
 
 ## 18. Accessibility
 
@@ -420,6 +472,8 @@ Not requirements. Ideas to consider; when one is picked up, write its requiremen
 - Seasons and weather in the window; holiday decorations.
 - Several pets, or visiting a friend's pet.
 - Moving a pet between devices (export and import of the save).
+- Favorite spot: the pet learns where you call it most and hangs out there.
+- Growing up: a puppy stage for the first days, then an adult.
 
 ## 21. QA guide
 
@@ -443,6 +497,8 @@ s.needs.hunger = 20;            // any need, 0–100
 s.lastSeen -= 36 * 3600e3;      // pretend you were away 36 hours
 s.bond = 120;                   // Best friend
 s.learned = ["sit","paw","spin","highfive","roll","dead"];
+s.mind.traits = ["chatty", "cuddly"]; // any 2 of playful, sleepy, foodie, cuddly, curious, chatty
+s.mind.visits = { [new Date().getHours()]: ["2026-12-11", "2026-12-12", "2026-12-13"] }; // a usual time: use 3 earlier days
 localStorage.setItem("netpet:v1", JSON.stringify(s));
 ```
 
@@ -459,12 +515,13 @@ Run `npm test` first. Then, by hand, at desktop (1280×800), phone portrait (390
 6. Tap the pet, stroke it, press Enter on it: NP-INT-PET-01.
 7. Click the floor: NP-INT-ROOM-01.
 8. Rename, change color, reload: both kept (NP-INT-NAME-01, NP-PROF-01).
-9. Set 36 h away with potty 5 (see above), load: greeting with accident, messes on floor; Clean removes them (NP-GREET-03, NP-AWAY-05, NP-ACT-CLEAN-02).
-10. Set the save to bad JSON and load: fresh pet, no errors (NP-SAVE-04).
-11. No horizontal scrolling (NP-PLAT-04); in landscape the page doesn't scroll and the care panel scrolls on its own (NP-PWA-08).
-12. Look at the room: everything in NP-3D-01 is there, shaded, with soft shadows; the pet faces you when idle and walks around the floor (NP-3D-06).
-13. Install (Chrome or Edge) or Add to Home Screen (iPhone, using the steps behind 📲 Install, NP-PWA-09): opens full screen with the pet icon (NP-PWA-05/07). Turn on airplane mode and reopen: it still works (NP-PWA-04).
-14. Compare with the reference screenshots in `docs/media/` for anything that looks off.
+9. Set 36 h away with potty 5 (see above), load: greeting with accident, messes on floor; Clean removes them (NP-GREET-03, NP-AWAY-05, NP-ACT-CLEAN-02). The pet tells you about the accident and stays close to you for a while (NP-GREET-05, NP-MEM-05).
+10. Open Pet profile: two traits, "Favorite thing" and "Expects you", and the diary has today's events from steps 2–9 (NP-PROF-05/06). Set up a usual time (see above) and 2 h away: the pet greets you from the door with "I knew you'd come now!" (NP-MEM-08).
+11. Set the save to bad JSON and load: fresh pet, no errors (NP-SAVE-04).
+12. No horizontal scrolling (NP-PLAT-04); in landscape the page doesn't scroll and the care panel scrolls on its own (NP-PWA-08).
+13. Look at the room: everything in NP-3D-01 is there, shaded, with soft shadows; the pet faces you when idle and walks around the floor (NP-3D-06).
+14. Install (Chrome or Edge) or Add to Home Screen (iPhone, using the steps behind 📲 Install, NP-PWA-09): opens full screen with the pet icon (NP-PWA-05/07). Turn on airplane mode and reopen: it still works (NP-PWA-04).
+15. Compare with the reference screenshots in `docs/media/` for anything that looks off.
 
 ### Full regression (before each release)
 Walk every requirement ID in this document and record pass/fail with the date, browser and commit. Requirements marked "statistically" or that depend on random choices pass if the behavior shows up within a reasonable number of tries or with `Math.random` stubbed.
@@ -476,6 +533,7 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 | Needs, moods, bond, tricks, decay (§7–§9, §14, §15) | `js/needs.js` |
 | Saving, loading, time away (§16) | `js/state.js` |
 | Autonomous behavior, sleep, time of day (§12, §13) | `js/brain.js` |
+| Personality, memories, dreams, favorite thing, routine, diary (§12 Personality and memory, NP-PROF-05/06) | `js/mind.js` |
 | Care actions, interactions, greetings, rendering of panels (§4, §10, §11, §17) | `js/main.js` |
 | 3D room, lighting, camera (§5) | `js/room3d.js` |
 | 3D pet, poses, ball, messes, overlays, speech, particles (§5) | `js/pet-view.js` |
@@ -487,6 +545,14 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.8**: the pet has an inner life, so it feels like a someone and not a set of meters.
+- Added: a personality. Each pet has 2 of 6 traits (Playful, Sleepy, Foodie, Cuddly, Curious, Chatty) that change what it likes to do and what it says (NP-PERS-01 to 03). Pets from earlier versions get theirs on their next load.
+- Added: memories. The pet remembers what you do together and what happened while you were apart. Fresh memories come up in its thoughts, the last day's come back as dreams, and each day goes in a diary in the pet profile (NP-MEM-01 to 04, NP-PROF-05).
+- Added: after 6 hours apart the pet sticks close to you for 10 minutes (NP-MEM-05). It learns its favorite thing to do with you and asks for it (NP-MEM-06). It learns when you usually visit, and at those times it waits at the door (NP-MEM-07/08). The profile shows its personality, favorite thing and when it expects you (NP-PROF-06).
+- Added: after a long absence, the pet tells you one thing that happened while you were gone (NP-GREET-05).
+- Fixed: a tab opened in the background greeted you with "you came back!!" the first time you looked at it, as if you'd been away since 1970 (NP-INT-TAB-01). It now only reacts after the tab was really hidden.
+- Changed to fit: the behavior weights (§12 intro, idle, seekAttention, new followYou), sleep-talk (NP-SLEEP-01), the happy greeting (NP-GREET-04), coming back to the tab (NP-INT-TAB-01), the profile's contents (NP-UI-06) and what's saved (NP-SAVE-01).
 
 **v1.7**: pick up and throw the ball.
 - Added: press on the ball and drag to pick it up; flick to throw it, with real bounces and rolling; let go slowly to put it down where it is (NP-ACT-PLAY-04/05). The pet watches and begs while you hold it (NP-ACT-PLAY-06), and waits for a flicked ball to stop before grabbing it (NP-ACT-PLAY-02).

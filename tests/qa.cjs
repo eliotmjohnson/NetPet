@@ -239,6 +239,135 @@ function check(id, ok, detail = "") {
     check("NP-TRAIN-05/06 three successes learn Sit", s.learned.includes("sit") && s.stats.lessons === 3, `lessons=${s.stats.lessons}`);
     await p.context().close();
 
+    /* ---------- personality and memory ---------- */
+    p = await newPage();
+    await p.goto(`${BASE}/`);
+    await p.waitForTimeout(500);
+    s = await saved(p);
+    const TRAIT_IDS = ["playful", "sleepy", "foodie", "cuddly", "curious", "chatty"];
+    const twoTraits = (m) => m?.traits?.length === 2 && m.traits[0] !== m.traits[1] && m.traits.every((t) => TRAIT_IDS.includes(t));
+    check("NP-PERS-01 a new pet has two different traits", twoTraits(s.mind), JSON.stringify(s.mind?.traits));
+    await withSave(p, "delete s.mind;");
+    const older = (await saved(p)).mind;
+    await p.reload();
+    await p.waitForTimeout(400);
+    const olderAgain = (await saved(p)).mind;
+    check("NP-PERS-01 an older save gets traits once and keeps them", twoTraits(older) && older.traits.join() === olderAgain.traits.join());
+    const hour = await p.evaluate(() => String(new Date().getHours()));
+    check("NP-MEM-07 each visit is counted in its hour of the day", (await saved(p)).mind.visits[hour]?.length === 1);
+
+    const unit = await p.evaluate(async () => {
+      const M = await import("/js/mind.js");
+      const mk = (traits) => ({ mind: { ...M.newMind(), traits } });
+      const noon = new Date(2026, 5, 10, 12, 0).getTime();
+      const MIN = 60000, DAY = 86400000;
+      const r = {};
+      r.weights =
+        M.traitWeight(mk(["playful", "curious"]), "bringBall") === 2 &&
+        M.traitWeight(mk(["playful", "curious"]), "sniff") === 2 &&
+        M.traitWeight(mk(["foodie", "curious"]), "sniff") === 3 &&
+        M.traitWeight(mk(["sleepy", "cuddly"]), "nap") === 1.6 &&
+        M.traitWeight(mk(["sleepy", "chatty"]), "eat") === 1;
+      r.chatty = M.thoughtChance(mk(["chatty", "sleepy"])) === 0.8 && M.thoughtChance(mk(["foodie", "sleepy"])) === 0.5;
+      r.traitLine = [...M.TRAITS.sleepy.lines, ...M.TRAITS.foodie.lines].includes(M.traitLine(mk(["sleepy", "foodie"])));
+
+      const a = mk(["sleepy", "foodie"]);
+      M.remember(a, "pet", null, noon - 20 * MIN);
+      M.remember(a, "pet", null, noon - 15 * MIN);
+      M.remember(a, "pet", null, noon);
+      r.pets = a.mind.moments.filter((m) => m.k === "pet").length === 2 && a.mind.days[M.dayKey(noon)].pet === 3;
+      M.remember(a, "walk", null, noon - 8 * DAY);
+      for (let i = 0; i < 20; i++) M.remember(a, "feed", null, noon);
+      r.kept = a.mind.moments.length === M.MAX_MOMENTS && Object.keys(a.mind.days).length === 1;
+
+      const w = mk(["sleepy", "foodie"]);
+      M.remember(w, "walk", null, noon - 10 * MIN);
+      r.reminisce = typeof M.reminisce(w, noon) === "string" && M.reminisce(w, noon + 25 * MIN) === null;
+      M.remember(w, "learned", "Paw", noon);
+      r.reminisceTrick = M.reminisce(w, noon + 40 * MIN) === 'I know "Paw" now!';
+
+      const d = mk(["sleepy", "foodie"]);
+      M.remember(d, "fetch", null, noon - 60 * MIN);
+      r.dream = M.dream(d, noon)?.emoji === "🎾" && M.dream(d, noon + DAY) === null;
+
+      const f = mk(["sleepy", "foodie"]);
+      for (let i = 0; i < 2; i++) M.remember(f, "walk", null, noon);
+      const none = M.favorite(f);
+      M.remember(f, "walk", null, noon);
+      const walks = M.favorite(f)?.label;
+      for (let i = 0; i < 4; i++) M.remember(f, "fetch", null, noon);
+      r.favorite = none === null && walks === "Going for walks" && M.favorite(f)?.label === "Playing fetch";
+
+      const v = mk(["sleepy", "foodie"]);
+      const at = (daysBack, h) => new Date(2026, 5, 10 - daysBack, h, 15).getTime();
+      M.noteVisit(v, at(1, 18));
+      M.noteVisit(v, at(2, 18));
+      M.noteVisit(v, at(0, 18));
+      const two = M.isUsualTime(v, at(0, 18));
+      M.noteVisit(v, at(3, 18));
+      r.routine = !two && M.isUsualTime(v, at(0, 18)) && !M.isUsualTime(v, at(0, 19)) && M.usualHours(v, at(0, 18)).join() === "18" && M.formatHour(18) === "6 pm" && M.formatHour(0) === "12 am";
+      M.noteVisit(v, at(-15, 18)); // 15 days later, the visits above are forgotten
+      r.routineForgets = v.mind.visits["18"].length === 1;
+
+      r.diary = M.diaryLines({ alone: 50, feed: 2, walk: 1, learned: ["Sit", "Paw"], pet: 1 }).join(" ") ===
+        'I waited for you for 2 days. You filled my food bowl 2 times. We went for a walk! I learned "Sit" and "Paw"! You pet me.';
+      const days = mk(["sleepy", "foodie"]);
+      for (const back of [0, 1, 2, 3]) M.remember(days, "bath", null, at(back, 10));
+      r.diaryDays = M.diary(days, at(0, 12)).map((x) => x.label).join() === `Today,Yesterday,${new Date(at(2, 10)).toLocaleDateString("en-US", { weekday: "long" })}`;
+      return r;
+    });
+    check("NP-PERS-02 traits change how likely behaviors are", unit.weights);
+    check("NP-PERS-03 chatty pets think out loud more, in character", unit.chatty && unit.traitLine);
+    check("NP-MEM-01 moments are kept for a week, 12 at most, pets every 10 minutes", unit.pets && unit.kept, JSON.stringify(unit));
+    check("NP-MEM-02 recent moments come back as thoughts, then fade", unit.reminisce && unit.reminisceTrick);
+    check("NP-MEM-03 the pet dreams about the last 24 hours", unit.dream);
+    check("NP-MEM-06 the favorite thing is what you do most together", unit.favorite);
+    check("NP-MEM-07 an hour with visits on 3 earlier days is a usual time", unit.routine && unit.routineForgets);
+    check("NP-PROF-05 diary sentences and day labels", unit.diary && unit.diaryDays, JSON.stringify(unit));
+
+    await btn(p, "feed").click();
+    s = await saved(p);
+    check("NP-MEM-01 feeding is remembered", s.mind.moments[0]?.k === "feed" && Object.values(s.mind.days).some((d) => d.feed === 1));
+    await p.locator("details.more summary").click();
+    const diaryText = await p.locator("#diary").innerText();
+    check("NP-PROF-05 the diary shows what happened today", diaryText.startsWith("Today") && diaryText.includes("You filled my food bowl."), diaryText);
+    const traitNames = await p.locator("#traits b").allInnerTexts();
+    const about = await p.locator("#about").innerText();
+    check(
+      "NP-PROF-06 the profile shows personality, favorite thing and routine",
+      traitNames.length === 2 && traitNames.every((n) => s.mind.traits.includes(n.toLowerCase())) && about.includes("Favorite thing") && about.includes("Still learning your routine"),
+      `${traitNames} | ${about}`,
+    );
+
+    await withSave(p, "s.lastSeen -= 8 * 3600e3; s.needs.love = 90; s.mind.clingyUntil = 0;");
+    s = await saved(p);
+    const today = await p.evaluate(async () => (await import("/js/mind.js")).dayKey());
+    check("NP-MEM-04 time apart goes in the diary", s.mind.days[today]?.alone === 8, JSON.stringify(s.mind.days[today]));
+    const clingyLeft = s.mind.clingyUntil - Date.now();
+    check("NP-MEM-05 after 6 hours apart the pet stays close for 10 minutes", clingyLeft > 9 * 60000 && clingyLeft <= 10 * 60000, `${Math.round(clingyLeft / 1000)} s`);
+    await p.context().close();
+
+    // Back at a usual time after 2 hours, with food in the bowl: waiting at the door, then news.
+    p = await newPage({}, `addEventListener("DOMContentLoaded", () => {
+      window.__said = [];
+      const b = document.getElementById("bubble");
+      if (!b) return; // the README page, where the test edits the save
+      new MutationObserver(() => window.__said.push(b.textContent)).observe(b, { childList: true, characterData: true, subtree: true });
+    });`);
+    await p.goto(`${BASE}/`);
+    await p.waitForTimeout(300);
+    await withSave(p, `
+      const key = (n) => { const d = new Date(Date.now() - n * 864e5); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+      s.mind.visits = { [new Date().getHours()]: [key(1), key(2), key(3)] };
+      s.lastSeen -= 2 * 3600e3; s.asleep = false; s.lightsOff = false;
+      s.needs = { hunger: 45, thirst: 90, love: 95, fun: 90, energy: 90, hygiene: 90, bladder: 95 }; s.food = 3;
+    `);
+    await p.waitForFunction(() => window.__said?.includes("I ate from my bowl while you were gone!"), null, { timeout: 15000 }).catch(() => {});
+    const heard = await p.evaluate(() => window.__said);
+    check("NP-MEM-08 at a usual time the pet knew you'd come", heard.includes("I knew you'd come now!"), heard.join(" | "));
+    check("NP-GREET-05 the pet tells you what happened while you were away", heard.includes("I ate from my bowl while you were gone!"), heard.join(" | "));
+    await p.context().close();
+
     /* ---------- 3D room ---------- */
     p = await newPage();
     await p.goto(`${BASE}/`);
