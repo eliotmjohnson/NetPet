@@ -148,7 +148,7 @@ export function setupCareSheet(app) {
   function heights() {
     const top = sheet.getBoundingClientRect().top;
     const p = panel();
-    // The sheet reaches the bottom edge; its content stops its bottom padding (8 px) above it.
+    // The sheet reaches the bottom edge; its content stops its bottom padding (none on phones) above it.
     const inset = parseFloat(getComputedStyle(sheet).paddingBottom) || 0;
     const below = (el, pad) => el.getBoundingClientRect().bottom + p.scrollTop - top + pad + inset;
     const full = app.clientHeight - app.querySelector(".top").offsetHeight - 8;

@@ -548,7 +548,7 @@ function check(id, ok, detail = "") {
         p.evaluate(() => {
           const rect = (el) => (typeof el === "string" ? document.querySelector(el) : el).getBoundingClientRect();
           const page = document.documentElement;
-          // What the care sheet shows: down to its bottom edge, less its 8 px bottom padding.
+          // What the care sheet shows: down to its bottom edge (it has no bottom padding on phones).
           const sheet = document.getElementById("care-sheet");
           const shownTo = rect(sheet).bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
           const shown = (id) => getComputedStyle(document.getElementById(id)).visibility === "visible";
@@ -785,7 +785,7 @@ function check(id, ok, detail = "") {
     }
 
     // On a Face ID iPhone (34 px of home-indicator safe area), the care sheet and its content reach the bottom
-    // edge: only its 8 px padding is under the content, no room is kept for the home indicator.
+    // edge: no padding under the content, no room kept for the home indicator.
     p = await newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     {
       const cdp = await p.context().newCDPSession(p);
@@ -796,9 +796,9 @@ function check(id, ok, detail = "") {
         const sheet = document.getElementById("care-sheet");
         const r = sheet.getBoundingClientRect();
         const feed = document.querySelector('[data-action="feed"]').getBoundingClientRect();
-        return { pad: getComputedStyle(sheet).paddingBottom, bottom: Math.round(r.bottom), ih: innerHeight, feedClear: feed.bottom <= innerHeight - 8 };
+        return { pad: getComputedStyle(sheet).paddingBottom, bottom: Math.round(r.bottom), ih: innerHeight, feedClear: feed.bottom <= innerHeight };
       });
-      check("NP-UI-15 the care sheet's content runs to 8 px from the bottom edge, even with a 34 px home-indicator area", edge.pad === "8px" && edge.bottom === edge.ih && edge.feedClear, JSON.stringify(edge));
+      check("NP-UI-15 the care sheet's content runs to the bottom edge, even with a 34 px home-indicator area", edge.pad === "0px" && edge.bottom === edge.ih && edge.feedClear, JSON.stringify(edge));
     }
     await p.context().close();
 
