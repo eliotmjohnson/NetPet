@@ -582,18 +582,34 @@ function check(id, ok, detail = "") {
     const sheetClosed = await p.evaluate(() => !document.getElementById("ios-install").open);
     check("NP-PWA-09 iPhone Safari offers Add to Home Screen help", iosLabel.includes("Install") && sheetOpen && sheetClosed, iosLabel);
     // Stroke the pet up and down with a finger: on a phone that gesture would normally scroll the page.
-    const petsAtStart = (await saved(p)).stats.pets;
-    const pb = await p.locator("#pet").boundingBox();
-    const cx = pb.x + pb.width / 2, cy = pb.y + pb.height / 2;
+    // The pet wanders on its own, so on a slow machine it can walk out from under the finger between
+    // measuring it and touching down. Wait for it to stand still, stroke around its middle, and retry
+    // only when the finger provably missed it; a stroke that lands on the pet must always pet it.
     const cdp = await p.context().newCDPSession(p);
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cx, y: cy - 20 }] });
-    for (let i = 1; i <= 16; i++) {
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: cx, y: cy - 20 + (i % 2 ? 40 : 0) }] });
-      await p.waitForTimeout(30);
+    await p.evaluate(() => document.getElementById("pet").addEventListener("pointerdown", () => (window.__petDown = true)));
+    let stroked = 0;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      let pb = await p.locator("#pet").boundingBox();
+      for (let still = 0; still < 20; still++) {
+        await p.waitForTimeout(150);
+        const nb = await p.locator("#pet").boundingBox();
+        const moved = Math.abs(nb.x - pb.x) > 1 || Math.abs(nb.y - pb.y) > 1;
+        pb = nb;
+        if (!moved) break;
+      }
+      const petsAtStart = (await saved(p)).stats.pets;
+      const cx = pb.x + pb.width / 2, cy = pb.y + pb.height / 2;
+      await p.evaluate(() => (window.__petDown = false));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: cx, y: cy - 10 }] });
+      for (let i = 1; i <= 28; i++) {
+        await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: cx, y: cy - 10 + (i % 2 ? 20 : 0) }] });
+        await p.waitForTimeout(30);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await p.waitForTimeout(300);
+      stroked = (await saved(p)).stats.pets - petsAtStart;
+      if (stroked >= 1 || (await p.evaluate(() => window.__petDown))) break;
     }
-    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    await p.waitForTimeout(300);
-    const stroked = (await saved(p)).stats.pets - petsAtStart;
     const touch = await p.evaluate(() => {
       const name = document.getElementById("pet-name");
       const small = [...document.querySelectorAll(".app button, .app summary, .swatch")]
