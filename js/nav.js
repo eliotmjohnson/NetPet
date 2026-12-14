@@ -108,7 +108,19 @@ export function setupSheets(root = document) {
     swipeToClose(sheet, sheet.querySelector(".sheet-head") || sheet);
   }
   for (const opener of root.querySelectorAll("[data-sheet]")) {
-    opener.addEventListener("click", () => document.getElementById(opener.dataset.sheet)?.showModal());
+    opener.addEventListener("click", (e) => openSheet(document.getElementById(opener.dataset.sheet), e));
+  }
+}
+
+/** Open a sheet. From the keyboard, focus starts on Done; after a tap or a click (`e.detail` > 0) it
+ * starts on the sheet itself, so no focus ring shows on Done (NP-UI-14). Either way Tab reaches Done,
+ * and closing the sheet puts focus back where it was. */
+export function openSheet(sheet, e) {
+  if (!sheet?.showModal) return;
+  sheet.showModal();
+  if (e?.detail > 0) {
+    sheet.tabIndex = -1;
+    sheet.focus();
   }
 }
 
@@ -136,7 +148,7 @@ export function setupCareSheet(app) {
   function heights() {
     const top = sheet.getBoundingClientRect().top;
     const p = panel();
-    // The sheet reaches the bottom edge: its bottom padding keeps its content clear of the home indicator.
+    // The sheet reaches the bottom edge; its content stops its bottom padding (8 px) above it.
     const inset = parseFloat(getComputedStyle(sheet).paddingBottom) || 0;
     const below = (el, pad) => el.getBoundingClientRect().bottom + p.scrollTop - top + pad + inset;
     const full = app.clientHeight - app.querySelector(".top").offsetHeight - 8;

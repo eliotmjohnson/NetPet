@@ -1,5 +1,6 @@
 /** Installable, full-screen app: service worker, Install button, and a full-screen toggle. */
 import { icon } from "./icons.js";
+import { openSheet } from "./nav.js";
 
 /** Running as an installed app. Page full screen (the Fullscreen API) also matches
  * display-mode: fullscreen in some browsers, so that case doesn't count. */
@@ -62,7 +63,7 @@ export function setupPwa(button) {
   });
   document.addEventListener("fullscreenchange", show);
 
-  button.addEventListener("click", async () => {
+  button.addEventListener("click", async (click) => {
     if (installEvent) {
       const e = installEvent;
       installEvent = null;
@@ -72,7 +73,7 @@ export function setupPwa(button) {
       return;
     }
     if (isIOS() && !installed() && iosHelp?.showModal) {
-      iosHelp.showModal();
+      openSheet(iosHelp, click);
       return;
     }
     try {

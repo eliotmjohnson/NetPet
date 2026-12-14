@@ -548,7 +548,7 @@ function check(id, ok, detail = "") {
         p.evaluate(() => {
           const rect = (el) => (typeof el === "string" ? document.querySelector(el) : el).getBoundingClientRect();
           const page = document.documentElement;
-          // What the care sheet shows: down to its bottom edge, less the room it keeps for the home indicator.
+          // What the care sheet shows: down to its bottom edge, less its 8 px bottom padding.
           const sheet = document.getElementById("care-sheet");
           const shownTo = rect(sheet).bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
           const shown = (id) => getComputedStyle(document.getElementById(id)).visibility === "visible";
@@ -681,7 +681,15 @@ function check(id, ok, detail = "") {
       const sheetState = () =>
         p.evaluate(() => {
           const d = document.getElementById("sheet-tricks");
-          return { open: d.open, focusInside: d.contains(document.activeElement), focusOnRow: document.activeElement?.dataset?.sheet === "sheet-tricks" };
+          const a = document.activeElement;
+          return {
+            open: d.open,
+            focusInside: d.contains(a),
+            focusOnRow: a?.dataset?.sheet === "sheet-tricks",
+            // Which element has focus in the sheet, and whether it draws a ring.
+            focus: a === d ? "sheet" : a?.classList.contains("sheet-done") ? "done" : a?.tagName,
+            ring: getComputedStyle(a).outlineStyle !== "none",
+          };
         });
       const results = {};
       await row.tap();
@@ -693,6 +701,7 @@ function check(id, ok, detail = "") {
       await row.focus();
       await p.keyboard.press("Enter");
       await p.waitForTimeout(400);
+      results.byKeyboard = await sheetState();
       await p.keyboard.press("Escape");
       await p.waitForTimeout(400);
       results.escape = await sheetState();
@@ -706,6 +715,25 @@ function check(id, ok, detail = "") {
         results.opened.open && results.opened.focusInside && !results.done.open && results.done.focusOnRow && !results.escape.open && results.escape.focusOnRow && !results.backdrop.open,
         JSON.stringify(results),
       );
+      check(
+        "NP-UI-14 a tap opens a sheet with focus on the sheet and no ring; from the keyboard, focus starts on Done",
+        results.opened.focus === "sheet" && !results.opened.ring && results.byKeyboard.focus === "done",
+        JSON.stringify({ tap: results.opened, keyboard: results.byKeyboard }),
+      );
+      // Fur color: the swatches and their rings fit inside the sheet, which clips at its sides.
+      await p.locator('[data-sheet="sheet-color"]').tap();
+      await p.waitForTimeout(400);
+      const fit = await p.evaluate(() => {
+        const body = document.querySelector("#sheet-color .sheet-body").getBoundingClientRect();
+        const out = [...document.querySelectorAll("#sheet-color .swatch")].filter((s) => {
+          const r = s.getBoundingClientRect();
+          return r.left - 3 < body.left || r.right + 3 > body.right;
+        });
+        return { swatches: document.querySelectorAll("#sheet-color .swatch").length, clipped: out.length };
+      });
+      check("NP-PROF-01 the fur color swatches and their rings aren't cut off at the sheet's sides", fit.swatches > 0 && fit.clipped === 0, JSON.stringify(fit));
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(400);
       const cdp = await p.context().newCDPSession(p);
       const swipe = async (dy) => {
         const hb = await p.locator("#sheet-tricks .sheet-head h2").boundingBox();
@@ -743,8 +771,8 @@ function check(id, ok, detail = "") {
       await p.context().close();
     }
 
-    // On a Face ID iPhone (34 px of home-indicator safe area), the care sheet reaches the bottom edge and keeps
-    // only 20 px of it clear under its content, like an iOS app; nothing shows below it.
+    // On a Face ID iPhone (34 px of home-indicator safe area), the care sheet and its content reach the bottom
+    // edge: only its 8 px padding is under the content, no room is kept for the home indicator.
     p = await newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
     {
       const cdp = await p.context().newCDPSession(p);
@@ -755,9 +783,9 @@ function check(id, ok, detail = "") {
         const sheet = document.getElementById("care-sheet");
         const r = sheet.getBoundingClientRect();
         const feed = document.querySelector('[data-action="feed"]').getBoundingClientRect();
-        return { pad: getComputedStyle(sheet).paddingBottom, bottom: Math.round(r.bottom), ih: innerHeight, feedClear: feed.bottom <= innerHeight - 20 };
+        return { pad: getComputedStyle(sheet).paddingBottom, bottom: Math.round(r.bottom), ih: innerHeight, feedClear: feed.bottom <= innerHeight - 8 };
       });
-      check("NP-UI-15 the care sheet reaches the bottom edge, keeping 20 px of a 34 px home-indicator area clear", edge.pad === "20px" && edge.bottom === edge.ih && edge.feedClear, JSON.stringify(edge));
+      check("NP-UI-15 the care sheet's content runs to 8 px from the bottom edge, even with a 34 px home-indicator area", edge.pad === "8px" && edge.bottom === edge.ih && edge.feedClear, JSON.stringify(edge));
     }
     await p.context().close();
 

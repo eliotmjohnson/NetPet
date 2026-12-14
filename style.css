@@ -637,6 +637,7 @@ button:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+  padding: 6px; /* room for the ring and focus outline: the sheet body clips at its sides */
 }
 
 .swatch {
@@ -954,7 +955,13 @@ button:focus-visible {
   font-size: 16px;
   font-weight: 800;
   color: #e0587a;
+  border-radius: 12px; /* so the keyboard focus ring is rounded */
   cursor: pointer;
+}
+
+/* Opened by touch or mouse, the sheet itself has focus (NP-UI-14): no ring around it. */
+.sheet:focus {
+  outline: none;
 }
 
 .sheet-body {
@@ -1210,8 +1217,8 @@ button:focus-visible {
     flex-direction: column;
     height: var(--peek);
     max-height: 100%;
-    /* It reaches the bottom edge; this keeps its content clear of the home indicator, like iOS. */
-    padding-bottom: max(8px, calc(env(safe-area-inset-bottom) - 14px));
+    /* It reaches the bottom edge, and so does its content: no room is kept for the home indicator. */
+    padding-bottom: 8px;
     border-radius: 22px 22px 0 0;
     background: rgba(255, 246, 240, 0.96);
     -webkit-backdrop-filter: blur(18px) saturate(1.4);
