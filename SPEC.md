@@ -1,14 +1,14 @@
 # Net Pet: Product Spec
 
-Status: **v1.9**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
+Status: **v1.9.1**, matches `main` as of 2026-12-14. Live at https://eliotmjohnson.github.io/NetPet/.
 
 This is the source of truth for what Net Pet does. Product decisions, code changes and QA all start here.
 
 **How to use this spec**
 - Every requirement has an ID (`NP-AREA-NN`) and a pass/fail **acceptance** check. A requirement is met only when its acceptance check passes.
-- 🤖 after an ID means the automated QA suite (`npm test`, §21) checks it. Everything else is checked by hand.
+- 🤖 after an ID means the automated QA suites (`npm test`, §21) check it. Everything else is checked by hand.
 - A change is done only when it meets the **Definition of done** in `CLAUDE.md`: code review, spec review and QA, all passed.
-- Changing behavior? Update the requirement here **in the same commit** as the code, add or update its check in `tests/qa.cjs` where it can be automated, and add a line to the change log (§22).
+- Changing behavior? Update the requirement here **in the same commit** as the code, add or update its check where it can be automated (`tests/fast.mjs` for logic that needs no page, `tests/qa.cjs` for the rest), and add a line to the change log (§22).
 - New requirement: add it to the right section with the next free number. IDs are never reused or renumbered. If a requirement is dropped, keep its row, mark it **Removed in vX.Y** and say why.
 - Exact text in quotes (status lines, labels, button text) must match. Speech-bubble lines are picked at random from a set, so QA checks that a bubble appears, not its exact words, unless a line is quoted as the only one.
 - Numbers (rates, thresholds, timings) are part of the requirement. Changing one is a behavior change.
@@ -442,10 +442,10 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 | NP-SAVE-02 | The game saves every 5 s, on every button press, when the tab is hidden, and when the page is closed or reloaded. | Change a need, close within 5 s, reopen: the change is kept. |
 | NP-SAVE-03 | A missing save starts a new pet named "Pixel" (peach) with the starting values in §7, empty bowls, no messes and bond 0. | Clear storage and load. |
 | NP-SAVE-04 🤖 | A save that can't be read (bad JSON) is treated as missing: a fresh pet loads with no errors. Missing fields in an older save are filled with defaults. | Set the save to `{bad json`; load. Delete `stats` from a save; load: stats are 0. |
-| NP-AWAY-01 | Time away is simulated on load, minute by minute, up to 3 days. Further time is ignored. | 10 days away gives the same result as 3. |
-| NP-AWAY-02 | While away, needs drain at **half** the normal rate (sleeping still slows it further). | 1 h away awake: hunger about −10.5. |
-| NP-AWAY-03 | While away, the pet eats from its bowl when food < 50 (+28 per portion) and drinks when water < 50 (+35 per portion), as long as it's awake and the bowls have portions. | Leave full bowls with food 60: after a long absence, the bowl has emptied and food is higher than without the bowl. |
-| NP-AWAY-04 | While away, the pet falls asleep when energy < 20 and wakes at 96 (unless the lights are off). | Leave at energy 25 for 12 h: it slept at some point; energy is not 0. |
+| NP-AWAY-01 🤖 | Time away is simulated on load, minute by minute, up to 3 days. Further time is ignored. | 10 days away gives the same result as 3. |
+| NP-AWAY-02 🤖 | While away, needs drain at **half** the normal rate (sleeping still slows it further). | 1 h away awake: hunger about −10.5. |
+| NP-AWAY-03 🤖 | While away, the pet eats from its bowl when food < 50 (+28 per portion) and drinks when water < 50 (+35 per portion), as long as it's awake and the bowls have portions. | Leave full bowls with food 60: after a long absence, the bowl has emptied and food is higher than without the bowl. |
+| NP-AWAY-04 🤖 | While away, the pet falls asleep when energy < 20 and wakes at 96 (unless the lights are off). | Leave at energy 25 for 12 h: it slept at some point; energy is not 0. |
 | NP-AWAY-05 🤖 | While away, accidents happen as in §15. | Leave at potty 10 for 36 h: messes are on the floor. |
 | NP-AWAY-06 | The pet never dies, leaves, or becomes unusable however long the absence. | After 3+ days, all buttons work and needs recover with care. |
 | NP-GREET-01 🤖 | First ever visit: status "Meet your new Net Pet! Tap them to pet them, and use the buttons below to take care of them." The pet jumps and says "hi!! I'm {name}!", then "tap me for pets!". | Clear storage; load. |
@@ -480,9 +480,10 @@ Tricks are learned in this fixed order: Sit, Paw, Spin, High five, Roll over, Pl
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-DEP-01 | Every push to `main` (or a manual run) publishes the repo root to GitHub Pages via `.github/workflows/pages.yml`. Pages must be set to "GitHub Actions" as the source in repo settings. | After a push to `main`, the Actions run succeeds and the Pages URL serves the new version. |
+| NP-DEP-01 | Every push to `main` (or a manual run) publishes the repo root to GitHub Pages via `.github/workflows/pages.yml`, once the full QA passes (NP-DEP-04). Pages must be set to "GitHub Actions" as the source in repo settings. | After a push to `main`, the Actions run succeeds and the Pages URL serves the new version. |
 | NP-DEP-02 | The app works when served from a sub-path (`https://{user}.github.io/{repo}/`). All asset paths are relative. | Load the Pages URL; no 404s. |
-| NP-DEP-03 | Every push and pull request runs the automated QA suite (`.github/workflows/test.yml`); a failure shows as a red check on the commit or pull request. | Push a commit: the QA check runs and reports its result. |
+| NP-DEP-03 | Every push and pull request runs the fast checks (`tests/fast.mjs`, `.github/workflows/test.yml`), and every pull request also runs the full QA, fast checks and browser suite (`.github/workflows/full-qa.yml`). A failure shows as a red check on the commit or pull request. | Push a commit: the "Fast checks" check runs and reports its result in under a minute. Open a pull request: "Full QA" runs too. |
+| NP-DEP-04 | A push to `main` runs the full QA first, and publishes only if it passes. If it fails, the site keeps the previous version. | Push to `main`: the deploy job waits for the QA job; when QA fails, the deploy is skipped. |
 
 ## 20. Future ideas
 
@@ -499,14 +500,18 @@ Not requirements. Ideas to consider; when one is picked up, write its requiremen
 ## 21. QA guide
 
 ### Automated suite
-`npm test` runs `tests/qa.cjs`: it serves the app, drives it in headless Chromium with Playwright, and prints PASS or FAIL for each requirement ID it covers. It takes under a minute. First-time setup: `npm install && npx playwright install chromium`. It also runs on GitHub for every push and pull request (NP-DEP-03).
+There are two suites. Both print PASS or FAIL for each requirement ID they cover.
+- **Fast checks**, `tests/fast.mjs` (`npm run test:fast`): the app's own logic (needs, time away, messes, personality, memories, growing up) run straight in Node, plus the checks on the docs, the offline cache and the 🤖 markers. No browser and nothing to install; it takes about a second. On GitHub it runs for every push and pull request (NP-DEP-03).
+- **Browser suite**, `tests/qa.cjs` (`npm run test:browser`): serves the app and drives it in headless Chromium with Playwright, in real time, so it takes a few minutes. First-time setup: `npm install && npx playwright install chromium`.
 
-Requirements it checks are marked 🤖. The suite also checks that those markers match what it actually tests (NP-QA-01), so the markers can't drift. Everything else, including how the 3D scene looks (NP-3D-02/03/06/07), is checked by hand. Reference screenshots of each scene are in `docs/media/`. When you add or change a requirement, add or update its check.
+`npm test` runs both: run it before you merge. On GitHub, both run for every pull request, and for every push to `main` before it's deployed (NP-DEP-04). Put a check in the fast suite when it needs no page.
+
+Requirements they check are marked 🤖. The fast checks also make sure those markers match what the two suites actually test (NP-QA-01), so the markers can't drift. Everything else, including how the 3D scene looks (NP-3D-02/03/06/07), is checked by hand. Reference screenshots of each scene are in `docs/media/`. When you add or change a requirement, add or update its check.
 
 | ID | Requirement | Acceptance |
 | --- | --- | --- |
-| NP-QA-01 🤖 | The 🤖 markers in this spec match exactly the requirement IDs the automated suite checks. | `npm test` fails if a marked ID isn't tested or a tested ID isn't marked. |
-| NP-QA-02 🤖 | Every script in `js/` is listed in the README's file table and this spec's code map, and every script and icon is in the offline cache list in `sw.js` (which lists only files that exist). | `npm test` fails if a file is added, renamed or removed without updating them. |
+| NP-QA-01 🤖 | The 🤖 markers in this spec match exactly the requirement IDs the two automated suites check. | `npm run test:fast` fails if a marked ID isn't tested or a tested ID isn't marked. |
+| NP-QA-02 🤖 | Every script in `js/` is listed in the README's file table and this spec's code map, and every script and icon is in the offline cache list in `sw.js` (which lists only files that exist). | `npm run test:fast` fails if a file is added, renamed or removed without updating them. |
 
 ### Setting up states
 Most checks need a specific state. Edit the save from the browser console **on a different page of the same site** (for example `/README.md`), then open `/`. Editing on the app page itself doesn't work: the app saves on reload and overwrites your edit.
@@ -566,11 +571,17 @@ Walk every requirement ID in this document and record pass/fail with the date, b
 | Installable app (§6) | `manifest.webmanifest`, `sw.js`, `js/pwa.js`, `icons/` |
 | Layout and styles (§4, §6) | `index.html`, `style.css` |
 | Deployment and CI (§19) | `.github/workflows/` |
-| Automated QA (§21) | `tests/qa.cjs` |
+| Automated QA (§21) | `tests/fast.mjs` (logic, docs, markers), `tests/qa.cjs` (in the browser) |
 
 When you add, rename or remove a file the app needs, update the `SHELL` list in `sw.js` and bump its `VERSION`, so installed copies pick up the change (NP-PWA-03/04).
 
 ## 22. Change log
+
+**v1.9.1**: faster checks on GitHub, and the deploy waits for QA. No app behavior changed.
+- Changed: the automated QA is split in two. The app's logic, the docs checks and the marker check moved to a new fast suite that runs in Node without a browser in about a second (`tests/fast.mjs`); it runs on every push and pull request. The full browser suite now runs on pull requests and before each deploy, not on every push (NP-DEP-03, §21).
+- Changed: a push to `main` is published only after the full QA passes. Before, the deploy ran alongside QA, so a failing change went live anyway (NP-DEP-01, new NP-DEP-04).
+- Added: automated checks for time away: the 3-day limit, half-speed needs, eating and drinking from the bowls, and sleeping (NP-AWAY-01 to 04).
+- Fixed: §21 said the suite takes under a minute; the browser suite takes a few minutes.
 
 **v1.9**: the pet grows up, and Net Pet has its own icons.
 - Added: life stages. A pet starts as a puppy and grows into a young pet, an adult and, after 90 days, a senior. It grows a little every day, with puppy-sized ears and eyes at first and a gray muzzle when it's old. Each stage behaves its age: puppies get the zoomies, nap more, trip over their paws and need the potty sooner; seniors slow down and nap more. Reaching a new stage is celebrated and goes in the diary (§12 Growing up, NP-GROW-01 to 05). The header and profile show the stage (NP-UI-08, NP-PROF-06).

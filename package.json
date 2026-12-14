@@ -1,9 +1,12 @@
 {
   "name": "netpet",
   "private": true,
-  "description": "Net Pet. The app itself has no dependencies; this file only runs the QA suite.",
+  "description": "Net Pet. The app itself has no dependencies; this file only runs the QA suites.",
+  "type": "module",
   "scripts": {
-    "test": "node tests/qa.cjs"
+    "test": "node tests/fast.mjs && node tests/qa.cjs",
+    "test:fast": "node tests/fast.mjs",
+    "test:browser": "node tests/qa.cjs"
   },
   "devDependencies": {
     "playwright": "^1.63.0"

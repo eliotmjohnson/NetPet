@@ -1,17 +1,18 @@
-name: QA
+name: Fast checks
 
+# The app's logic, the docs checks and the spec's markers (tests/fast.mjs): plain Node, no install,
+# a few seconds. Runs on every push and pull request. The full browser suite runs on pull requests
+# (full-qa.yml) and before every deploy (pages.yml).
 on:
   push:
   pull_request:
 
 jobs:
-  qa:
+  fast:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: npm run test:fast

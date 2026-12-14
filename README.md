@@ -26,11 +26,15 @@ The pet never dies. If neglected, they just get sad, and they forgive you when y
 
 [`SPEC.md`](SPEC.md) is the product spec: every requirement has an ID and an acceptance check, plus a smoke test and a full regression checklist. Keep it in step with the code: update the spec and the docs in the same commit as any change that affects them. Every change also gets a code review, a spec review and a QA pass before it's committed: the definition of done and the docs checklist are in [`CLAUDE.md`](CLAUDE.md).
 
-The automated QA suite drives the app in a headless browser and checks the requirements by ID. It runs on GitHub for every push and pull request. To run it locally:
+Two automated suites check the requirements by ID:
+
+- **Fast checks** (`tests/fast.mjs`) run the app's logic straight in Node and check that the docs and the offline cache list every file. They take about a second and need nothing installed. GitHub runs them on every push and pull request.
+- **The browser suite** (`tests/qa.cjs`) drives the app in headless Chromium and takes a few minutes. GitHub runs it, with the fast checks, on every pull request and before every deploy.
 
 ```bash
-npm install && npx playwright install chromium
-npm test
+npm run test:fast                                  # fast checks only, no setup
+npm install && npx playwright install chromium     # once, for the browser suite
+npm test                                           # both: run this before you merge
 ```
 
 ## How it works
@@ -53,7 +57,8 @@ Plain HTML, CSS, and JavaScript modules. No build step. The only runtime library
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline cache, app manifest, app icons |
 | `vendor/` | Three.js (MIT), the only runtime library |
 | `js/main.js` | Wires buttons, petting, reactions to you (cursor, tab switching, idle), and the game loop |
-| `tests/qa.cjs` | Automated QA against `SPEC.md` |
+| `tests/fast.mjs` | Fast checks against `SPEC.md`: the app's logic in Node, the docs and the spec's markers |
+| `tests/qa.cjs` | Browser QA against `SPEC.md`: drives the app in headless Chromium |
 
 ## Running locally
 
@@ -66,4 +71,4 @@ python3 -m http.server 8000
 
 ## Deploying
 
-`.github/workflows/pages.yml` publishes the repository root to GitHub Pages on every push to `main`. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions** once. GitHub Pages on a private repository needs a paid plan; a public repository works on any plan.
+`.github/workflows/pages.yml` runs the full QA on every push to `main` and, once it passes, publishes the repository root to GitHub Pages. If QA fails, the site keeps the previous version. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions** once. GitHub Pages on a private repository needs a paid plan; a public repository works on any plan.
